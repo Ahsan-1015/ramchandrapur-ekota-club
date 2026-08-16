@@ -1,7 +1,12 @@
+'use client';
+
 import React from 'react';
 import { Navbar } from '@/components/home/Navbar';
 import { HeroSection } from '@/components/home/HeroSection';
 import { StatsSection } from '@/components/home/StatsSection';
+import { BloodDonorWidget } from '@/components/home/BloodDonorWidget';
+import { UpcomingEventsSection } from '@/components/home/UpcomingEventsSection';
+import { NoticeBoardSection } from '@/components/home/NoticeBoardSection';
 import { PresidentMessage } from '@/components/home/PresidentMessage';
 import { DonationSection } from '@/components/home/DonationSection';
 import { FAQSection } from '@/components/home/FAQSection';
@@ -17,22 +22,31 @@ export default function MasterHomePage() {
       {/* 2. Full-Screen Impact Hero Section */}
       <HeroSection />
 
-      {/* 3. Animated Statistics Counter */}
+      {/* 3. Live Statistics Counter */}
       <StatsSection />
 
-      {/* 4. President's Speech & Digital Signature */}
+      {/* 4. Interactive Blood Donor Quick Search Widget */}
+      <BloodDonorWidget />
+
+      {/* 5. Live Upcoming Events Showcase */}
+      <UpcomingEventsSection />
+
+      {/* 6. Live Official Notice Board */}
+      <NoticeBoardSection />
+
+      {/* 7. President's Speech & Leadership */}
       <PresidentMessage />
 
-      {/* 5. 100% Financial Transparency Ledger & Donation */}
+      {/* 8. 100% Financial Transparency Ledger */}
       <DonationSection />
 
-      {/* 6. Interactive FAQ Accordion */}
+      {/* 9. Interactive FAQ Accordion */}
       <FAQSection />
 
-      {/* 7. Rich Footer Section */}
+      {/* 10. Rich Footer Section */}
       <FooterSection />
 
-      {/* 8. Floating Emergency Widgets & Scroll Progress Bar */}
+      {/* 11. Floating Emergency Widgets */}
       <FloatingWidgets />
     </div>
   );

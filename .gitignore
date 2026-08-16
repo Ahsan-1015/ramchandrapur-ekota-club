@@ -3,9 +3,10 @@
 /.pnpm-store
 
 # build outputs
-/dist
-/.next
-/out
+**/dist
+**/.next
+**/out
+**/.turbo
 
 # environment files
 .env

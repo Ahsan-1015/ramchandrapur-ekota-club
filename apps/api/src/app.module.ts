@@ -6,6 +6,9 @@ import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { MembersModule } from './modules/members/members.module';
 import { FinanceModule } from './modules/finance/finance.module';
+import { EventsModule } from './modules/events/events.module';
+import { NoticesModule } from './modules/notices/notices.module';
+import { VotingModule } from './modules/voting/voting.module';
 
 @Module({
   imports: [
@@ -26,6 +29,9 @@ import { FinanceModule } from './modules/finance/finance.module';
     UsersModule,
     MembersModule,
     FinanceModule,
+    EventsModule,
+    NoticesModule,
+    VotingModule,
   ],
   controllers: [AppController],
 })

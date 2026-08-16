@@ -107,3 +107,60 @@ export interface IApiResponse<T = any> {
     totalPages?: number;
   };
 }
+
+export type EventStatus = 'UPCOMING' | 'ONGOING' | 'COMPLETED' | 'CANCELLED';
+
+export interface IEvent {
+  _id?: string;
+  id?: string;
+  title: string;
+  description?: string;
+  venue: string;
+  date: string;
+  time: string;
+  status: EventStatus;
+  budget: number | string;
+  attendeesCount?: number;
+  qrCodeToken?: string;
+  createdById?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type NoticeCategory = 'GENERAL' | 'MEETING' | 'FINANCE' | 'EMERGENCY' | 'EVENT';
+
+export interface INotice {
+  _id?: string;
+  id?: string;
+  title: string;
+  content: string;
+  category: NoticeCategory;
+  date?: string;
+  isPinned: boolean;
+  publisherRole?: string;
+  attachmentUrl?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IPollOption {
+  _id?: string;
+  id?: string;
+  optionText: string;
+  votesCount: number;
+  voters?: string[];
+}
+
+export interface IPoll {
+  _id?: string;
+  id?: string;
+  question: string;
+  description?: string;
+  options: IPollOption[];
+  status: 'ACTIVE' | 'CLOSED';
+  totalVotes: number;
+  createdById?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+

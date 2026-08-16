@@ -9,42 +9,65 @@ import {
   Calendar, 
   ShieldCheck, 
   QrCode, 
-  FileSpreadsheet, 
   Droplet, 
   Bell, 
   UserCheck, 
   PlusCircle, 
   FileText,
-  User
+  User,
+  Vote,
+  ArrowRight
 } from 'lucide-react';
+import { IEvent, INotice, IPoll } from '@ramchandrapur/types';
 
 export default function DashboardOverviewPage() {
   const { activeRole, userEmail } = useRbac();
   const [summary, setSummary] = useState<{ totalIncome: number; totalExpense: number; balance: number } | null>(null);
   const [membersCount, setMembersCount] = useState<number>(0);
+  const [events, setEvents] = useState<IEvent[]>([]);
+  const [notices, setNotices] = useState<INotice[]>([]);
+  const [polls, setPolls] = useState<IPoll[]>([]);
   const [myProfile, setMyProfile] = useState<any>(null);
 
   useEffect(() => {
     async function fetchData() {
       try {
         const emailToUse = userEmail || localStorage.getItem('user_email') || '';
-        const [sumRes, memRes, profRes] = await Promise.all([
-          fetch('http://localhost:5000/api/v1/finance/summary'),
-          fetch('http://localhost:5000/api/v1/members'),
-          emailToUse ? fetch(`http://localhost:5000/api/v1/members/profile/me?email=${encodeURIComponent(emailToUse)}`) : Promise.resolve(null),
+        const [sumRes, memRes, evtRes, notRes, pollRes, profRes] = await Promise.all([
+          fetch('http://localhost:5000/api/v1/finance/summary').catch(() => null),
+          fetch('http://localhost:5000/api/v1/members').catch(() => null),
+          fetch('http://localhost:5000/api/v1/events').catch(() => null),
+          fetch('http://localhost:5000/api/v1/notices').catch(() => null),
+          fetch('http://localhost:5000/api/v1/voting').catch(() => null),
+          emailToUse ? fetch(`http://localhost:5000/api/v1/members/profile/me?email=${encodeURIComponent(emailToUse)}`).catch(() => null) : Promise.resolve(null),
         ]);
 
-        const sumData = await sumRes.json();
-        const memData = await memRes.json();
-
-        if (sumData.success) setSummary(sumData.data);
-        if (memData.success) setMembersCount(memData.data.length);
-        if (profRes) {
+        if (sumRes && sumRes.ok) {
+          const sumData = await sumRes.json();
+          if (sumData.success) setSummary(sumData.data);
+        }
+        if (memRes && memRes.ok) {
+          const memData = await memRes.json();
+          if (memData.success && Array.isArray(memData.data)) setMembersCount(memData.data.length);
+        }
+        if (evtRes && evtRes.ok) {
+          const evtData = await evtRes.json();
+          if (evtData.success && Array.isArray(evtData.data)) setEvents(evtData.data);
+        }
+        if (notRes && notRes.ok) {
+          const notData = await notRes.json();
+          if (notData.success && Array.isArray(notData.data)) setNotices(notData.data);
+        }
+        if (pollRes && pollRes.ok) {
+          const pollData = await pollRes.json();
+          if (pollData.success && Array.isArray(pollData.data)) setPolls(pollData.data);
+        }
+        if (profRes && profRes.ok) {
           const profData = await profRes.json();
           if (profData.success) setMyProfile(profData.data);
         }
       } catch (err) {
-        console.error(err);
+        console.error('Failed to load dashboard overview data:', err);
       }
     }
     fetchData();
@@ -54,6 +77,8 @@ export default function DashboardOverviewPage() {
   const membershipId = myProfile?.membershipId || 'REC-2026-MEMBER';
   const bloodGroup = myProfile?.bloodGroup || 'O+';
   const photoUrl = myProfile?.photoUrl || '';
+
+  const upcomingEvents = events.filter((e) => e.status === 'UPCOMING' || e.status === 'ONGOING');
 
   return (
     <div className="space-y-8">
@@ -86,26 +111,26 @@ export default function DashboardOverviewPage() {
                 <span>আসন্ন ইভেন্ট</span>
                 <Calendar className="w-4 h-4 text-purple-400" />
               </div>
-              <div className="text-3xl font-bold text-slate-100">২ টি</div>
-              <p className="text-xs text-purple-400 font-medium">বার্ষিক ক্রীড়া ও ক্যাম্প</p>
+              <div className="text-3xl font-bold text-slate-100">{upcomingEvents.length} টি</div>
+              <p className="text-xs text-purple-400 font-medium">বার্ষিক ক্রীড়া ও কার্যক্রম</p>
             </div>
 
             <div className="bg-slate-900/80 border border-slate-800 p-6 rounded-2xl space-y-2">
               <div className="flex justify-between text-slate-400 text-xs font-semibold uppercase">
-                <span>অ্যাক্টিভ ভূমিকা</span>
-                <ShieldCheck className="w-4 h-4 text-amber-400" />
+                <span>সক্রিয় পোল / নির্বাচন</span>
+                <Vote className="w-4 h-4 text-amber-400" />
               </div>
-              <div className="text-xl font-bold text-emerald-400 uppercase font-mono">SUPER_ADMIN</div>
-              <p className="text-xs text-amber-400 font-medium">পূর্ণ নিয়ন্ত্রণ অনুমতি</p>
+              <div className="text-3xl font-bold text-amber-400">{polls.length} টি</div>
+              <p className="text-xs text-amber-400 font-medium">গণতান্ত্রিক মতামত গ্রহণ</p>
             </div>
           </div>
 
-          <div className="bg-slate-900/60 border border-slate-800 p-6 rounded-2xl flex items-center justify-between">
+          <div className="bg-slate-900/60 border border-slate-800 p-6 rounded-2xl flex flex-wrap items-center justify-between gap-4">
             <div>
               <h3 className="font-bold text-slate-100 text-base">দ্রুত অ্যাকশন (Quick Actions)</h3>
               <p className="text-xs text-slate-400">সদস্য ডিরেক্টরি, অর্থনৈতিক ভাউচার বা নতুন নোটিশ নির্বাচন করুন</p>
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <Link
                 href="/dashboard/members"
                 className="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-2 transition-all"
@@ -117,6 +142,12 @@ export default function DashboardOverviewPage() {
                 className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-4 py-2 rounded-xl text-xs flex items-center gap-2 transition-all border border-slate-700"
               >
                 <PlusCircle className="w-4 h-4" /> ভাউচার যোগ করুন
+              </Link>
+              <Link
+                href="/dashboard/notices"
+                className="bg-cyan-500/10 border border-cyan-500/30 hover:bg-cyan-500/20 text-cyan-400 font-semibold px-4 py-2 rounded-xl text-xs flex items-center gap-2 transition-all"
+              >
+                <Bell className="w-4 h-4" /> নোটিশ দিন
               </Link>
             </div>
           </div>
@@ -160,6 +191,20 @@ export default function DashboardOverviewPage() {
           <p className="text-xs text-slate-400">
             সভা আহ্বান, কার্যবিবরণী ও ক্লাব নোটিশ প্রকাশ করুন।
           </p>
+          <div className="flex gap-3 pt-2">
+            <Link
+              href="/dashboard/notices"
+              className="bg-cyan-500 hover:bg-cyan-600 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-2 transition-all"
+            >
+              <Bell className="w-4 h-4" /> নতুন নোটিশ প্রকাশ করুন
+            </Link>
+            <Link
+              href="/dashboard/events"
+              className="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-2 transition-all"
+            >
+              <Calendar className="w-4 h-4" /> ইভেন্ট আয়োজন করুন
+            </Link>
+          </div>
         </div>
       )}
 
@@ -170,75 +215,110 @@ export default function DashboardOverviewPage() {
             <Wallet className="w-5 h-5 text-emerald-400" /> কোষাধ্যক্ষ প্যানেল
           </h3>
           <p className="text-xs text-slate-400">
-            আর্থিক রেজিস্টার পরিচালনা এবং নতুন আয়/ব্যয় ভাউচার স্ক্যান করুন।
+            আর্থিক রেজিস্টার পরিচালনা এবং নতুন আয়/ব্যয় ভাউচার প্রবেশ করুন।
           </p>
+          <div className="flex gap-3 pt-2">
+            <Link
+              href="/dashboard/finance"
+              className="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-2 transition-all"
+            >
+              <PlusCircle className="w-4 h-4" /> নতুন ভাউচার রেজিস্টার
+            </Link>
+          </div>
         </div>
       )}
 
-      {/* 5. MEMBER / VOLUNTEER DIGITAL CARD PORTAL */}
-      {(activeRole === 'MEMBER' || activeRole === 'VOLUNTEER' || activeRole === 'COMMITTEE_MEMBER' || activeRole === 'GUEST') && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Member ID Card with Uploaded Avatar */}
-          <div className="bg-slate-900/80 border border-slate-800 p-6 rounded-3xl space-y-6 shadow-xl">
-            <div className="flex justify-between items-center border-b border-slate-800 pb-4">
-              <div className="flex items-center space-x-2">
-                <User className="w-5 h-5 text-emerald-400" />
-                <span className="font-bold text-sm text-slate-100">আমার ডিজিটাল আইডি কার্ড</span>
-              </div>
-              <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-2.5 py-1 rounded-full font-bold">
-                {membershipId}
+      {/* 5. GENERAL MEMBER & DIGITAL CARD PORTAL */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Digital ID Card */}
+        <div className="bg-slate-900/80 border border-slate-800 p-6 rounded-3xl space-y-6 shadow-xl">
+          <div className="flex justify-between items-center border-b border-slate-800 pb-4">
+            <div className="flex items-center space-x-2">
+              <User className="w-5 h-5 text-emerald-400" />
+              <span className="font-bold text-sm text-slate-100">আমার ডিজিটাল আইডি কার্ড</span>
+            </div>
+            <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-2.5 py-1 rounded-full font-bold">
+              {membershipId}
+            </span>
+          </div>
+
+          <div className="flex items-center space-x-4">
+            <div className="w-20 h-20 rounded-2xl bg-emerald-500/20 border-2 border-emerald-500/40 flex items-center justify-center text-emerald-400 font-extrabold text-xl overflow-hidden shadow-lg shrink-0">
+              {photoUrl ? (
+                <img src={photoUrl} alt={userName} className="w-full h-full object-cover" />
+              ) : (
+                userName.substring(0, 2).toUpperCase()
+              )}
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-bold text-slate-100 text-base">{userName}</h3>
+              <p className="text-xs text-emerald-400 font-semibold">{userEmail}</p>
+              <p className="text-xs text-rose-400 font-semibold flex items-center gap-1">
+                <Droplet className="w-3 h-3 fill-current text-rose-500" /> রক্তে গ্রুপ: {bloodGroup} (স্বচ্ছাসেবী রক্তদাতা)
+              </p>
+              <Link href="/dashboard/settings" className="text-[11px] text-cyan-400 underline block pt-1">
+                ✏️ প্রোফাইল ও ছবি পরিবর্তন করুন
+              </Link>
+            </div>
+          </div>
+
+          <div className="bg-slate-950 border border-slate-800/80 rounded-2xl p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-semibold">QR Attendance Token</span>
+              <span className="text-xs text-slate-300 font-mono block">{membershipId}</span>
+            </div>
+            <div className="w-12 h-12 bg-white rounded-lg p-1.5 flex items-center justify-center">
+              <QrCode className="w-full h-full text-slate-950" />
+            </div>
+          </div>
+        </div>
+
+        {/* Notices Board Widget */}
+        <div className="bg-slate-900/80 border border-slate-800 p-6 rounded-3xl space-y-4 flex flex-col justify-between">
+          <div className="space-y-4">
+            <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+              <h3 className="font-bold text-slate-100 text-base flex items-center gap-2">
+                <Bell className="w-5 h-5 text-amber-400" /> সাম্প্রতিক নোটিশ বোর্ড
+              </h3>
+              <Link href="/dashboard/notices" className="text-xs text-emerald-400 flex items-center gap-1 hover:underline">
+                সবগুলো দেখুন <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+
+            <div className="space-y-3">
+              {notices.length === 0 ? (
+                <p className="text-xs text-slate-400 italic py-4 text-center">এখনও কোনো অফিশিয়াল নোটিশ প্রকাশ করা হয়নি</p>
+              ) : (
+                notices.slice(0, 3).map((n) => (
+                  <div key={n._id || n.id} className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                    <div className="flex justify-between items-center font-semibold text-slate-200 text-xs">
+                      <span>{n.title}</span>
+                      <span className="text-[10px] text-amber-400 font-mono uppercase bg-amber-950/50 px-2 py-0.5 rounded-md border border-amber-800/40">
+                        {n.category}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 line-clamp-2">
+                      {n.content}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-800/60">
+            <Link
+              href="/dashboard/voting"
+              className="text-xs text-slate-300 hover:text-emerald-400 flex items-center justify-between p-2 rounded-xl bg-slate-950/50 hover:bg-slate-950 border border-slate-800 transition-all"
+            >
+              <span className="flex items-center gap-2">
+                <Vote className="w-4 h-4 text-emerald-400" /> ক্লাব পোল ও মতামতে অংশগ্রহণ করুন ({polls.length})
               </span>
-            </div>
-
-            <div className="flex items-center space-x-4">
-              <div className="w-20 h-20 rounded-2xl bg-emerald-500/20 border-2 border-emerald-500/40 flex items-center justify-center text-emerald-400 font-extrabold text-xl overflow-hidden shadow-lg flex-shrink-0">
-                {photoUrl ? (
-                  <img src={photoUrl} alt={userName} className="w-full h-full object-cover" />
-                ) : (
-                  userName.substring(0, 2).toUpperCase()
-                )}
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-bold text-slate-100 text-base">{userName}</h3>
-                <p className="text-xs text-emerald-400 font-semibold">{userEmail}</p>
-                <p className="text-xs text-rose-400 font-semibold flex items-center gap-1">
-                  <Droplet className="w-3 h-3 fill-current text-rose-500" /> রক্তে গ্রুপ: {bloodGroup} (স্বচ্ছাসেবী রক্তদাতা)
-                </p>
-                <Link href="/dashboard/settings" className="text-[11px] text-cyan-400 underline block pt-1">
-                  ✏️ প্রোফাইল ও ছবি পরিবর্তন করুন
-                </Link>
-              </div>
-            </div>
-
-            <div className="bg-slate-950 border border-slate-800/80 rounded-2xl p-4 flex items-center justify-between">
-              <div className="space-y-1">
-                <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-semibold">QR Attendance Token</span>
-                <span className="text-xs text-slate-300 font-mono block">{membershipId}</span>
-              </div>
-              <div className="w-12 h-12 bg-white rounded-lg p-1.5 flex items-center justify-center">
-                <QrCode className="w-full h-full text-slate-950" />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-slate-900/80 border border-slate-800 p-6 rounded-3xl space-y-4">
-            <h3 className="font-bold text-slate-100 text-base flex items-center gap-2">
-              <Bell className="w-5 h-5 text-amber-400" /> নোটিশ ও নতুন আপডেট
-            </h3>
-            <div className="space-y-3 text-xs text-slate-300">
-              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-                <div className="flex justify-between font-semibold text-slate-200">
-                  <span>বিনামূল্যে রক্তদান শিবির ও মেডিকেল ক্যাম্প</span>
-                  <span className="text-[10px] text-amber-400 font-mono">জরুরি</span>
-                </div>
-                <p className="text-[11px] text-slate-400">
-                  আগামী ১৫ই আগস্ট ক্লাবের পক্ষ থেকে চাটমোহর ডিগ্রি কলেজ মাঠে বিনামূল্যে রক্তদান ক্যাম্প পরিচালিত হবে।
-                </p>
-              </div>
-            </div>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
