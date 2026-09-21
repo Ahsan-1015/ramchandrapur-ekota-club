@@ -82,20 +82,15 @@ export default function DashboardLayout({
 
       // Fetch live user role from MongoDB to keep in sync when Super Admin updates role
       if (initialEmail) {
-        fetch('http://localhost:5000/api/v1/members')
+        fetch(`http://localhost:5000/api/v1/members/profile/me?email=${encodeURIComponent(initialEmail)}`)
           .then((res) => res.json())
           .then((data) => {
-            if (data.success && Array.isArray(data.data)) {
-              const matchedMember = data.data.find(
-                (m: any) => m.userId?.email?.toLowerCase() === initialEmail.toLowerCase()
-              );
-              if (matchedMember && matchedMember.userId?.role) {
-                const liveRole = matchedMember.userId.role as Role;
-                setLoggedInRole(liveRole);
-                setActiveRole(liveRole);
-                localStorage.setItem('user_role', liveRole);
-                document.cookie = `user_role=${liveRole}; path=/; max-age=86400`;
-              }
+            if (data.success && data.data?.userId?.role) {
+              const liveRole = data.data.userId.role as Role;
+              setLoggedInRole(liveRole);
+              setActiveRole(liveRole);
+              localStorage.setItem('user_role', liveRole);
+              document.cookie = `user_role=${liveRole}; path=/; max-age=86400`;
             }
           })
           .catch((err) => console.error('Role sync error', err));
