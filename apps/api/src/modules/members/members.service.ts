@@ -4,14 +4,24 @@ import { Model } from 'mongoose';
 import { Member, MemberDocument } from './schemas/member.schema';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { Role } from '@ramchandrapur/types';
+import { RedisService } from '../redis/redis.service';
 import { generateNextMembershipId } from './members.utils';
+
+const MEMBERS_CACHE_PREFIX = 'rec:members:';
+const MEMBERS_CACHE_TTL_SEC = 300;
+const PENDING_CACHE_TTL_SEC = 60;
 
 @Injectable()
 export class MembersService {
   constructor(
     @InjectModel(Member.name) private readonly memberModel: Model<MemberDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    private readonly redisService: RedisService,
   ) {}
+
+  private async invalidateMembersCache() {
+    await this.redisService.delByPrefix(MEMBERS_CACHE_PREFIX);
+  }
 
   async findAll(query: {
     bloodGroup?: string;
@@ -19,90 +29,133 @@ export class MembersService {
     search?: string;
     includeSuspended?: boolean;
   }) {
-    // 1. Ensure all active Users have a corresponding Member profile
-    const activeUsers = await this.userModel.find({ status: { $in: ['ACTIVE', 'SUSPENDED'] } }).exec();
-    
-    for (const u of activeUsers) {
-      const existingMember = await this.memberModel.findOne({ userId: u._id }).exec();
-      if (!existingMember) {
-        const membershipId = await generateNextMembershipId(this.memberModel);
-        const namePart = u.email.split('@')[0];
+    const cacheKey = `${MEMBERS_CACHE_PREFIX}list:${JSON.stringify({
+      bloodGroup: query.bloodGroup || '',
+      isBloodDonor: query.isBloodDonor ?? null,
+      search: query.search?.trim().toLowerCase() || '',
+      includeSuspended: Boolean(query.includeSuspended),
+    })}`;
 
-        const newMember = new this.memberModel({
-          userId: u._id,
-          membershipId,
-          fullNameBn: namePart === 'secretary' ? 'মাহমুদুল হাসান' :
-                      namePart === 'treasurer' ? 'তারিকুল ইসলাম' :
-                      namePart === 'rafiq' ? 'মোঃ রফিকুল ইসলাম' :
-                      namePart === 'robi' ? 'মোঃ রবিউল ইসলাম' : namePart,
-          fullNameEn: namePart === 'secretary' ? 'Mahmudul Hasan' :
-                      namePart === 'treasurer' ? 'Tariqul Islam' :
-                      namePart === 'rafiq' ? 'Md. Rafiqul Islam' :
-                      namePart === 'robi' ? 'Robiul Islam' : namePart,
-          fatherName: 'N/A',
-          motherName: 'N/A',
-          nidOrBirthCert: 'N/A',
-          dateOfBirth: new Date('2000-01-01'),
-          gender: 'MALE',
-          bloodGroup: 'O+',
-          isBloodDonor: true,
-          phone: u.phone || '01700000000',
-          presentAddress: 'রামচন্দ্রপুর, চাটমোহর, পাবনা',
-          permanentAddress: 'রামচন্দ্রপুর, চাটমোহর, পাবনা',
-          occupation: u.role === 'SUPER_ADMIN' ? 'সফটওয়্যার ইঞ্জিনিয়ার & ক্লাব অ্যাডমিন' :
-                      u.role === 'PRESIDENT' ? 'ব্যবসায়ী' :
-                      u.role === 'SECRETARY' ? 'শিক্ষক' :
-                      u.role === 'TREASURER' ? 'ব্যাংকার' : 'সদস্য',
-          emergencyContact: {
-            name: 'জরুরি অভিভাবক',
-            relation: 'অভিভাবক',
+    return this.redisService.getOrSet(cacheKey, MEMBERS_CACHE_TTL_SEC, async () => {
+      // 1. Ensure all active/suspended Users have a Member profile (single distinct query avoids N+1)
+      const [activeUsers, existingMemberUserIds] = await Promise.all([
+        this.userModel.find({ status: { $in: ['ACTIVE', 'SUSPENDED'] } }).lean().exec(),
+        this.memberModel.distinct('userId').exec(),
+      ]);
+
+      const memberUserIdSet = new Set(existingMemberUserIds.map((id) => id.toString()));
+
+      for (const u of activeUsers) {
+        if (!memberUserIdSet.has(u._id.toString())) {
+          const membershipId = await generateNextMembershipId(this.memberModel);
+          const namePart = u.email.split('@')[0];
+
+          const newMember = new this.memberModel({
+            userId: u._id,
+            membershipId,
+            fullNameBn:
+              namePart === 'secretary'
+                ? 'মাহমুদুল হাসান'
+                : namePart === 'treasurer'
+                  ? 'তারিকুল ইসলাম'
+                  : namePart === 'rafiq'
+                    ? 'মোঃ রফিকুল ইসলাম'
+                    : namePart === 'robi'
+                      ? 'মোঃ রবিউল ইসলাম'
+                      : namePart,
+            fullNameEn:
+              namePart === 'secretary'
+                ? 'Mahmudul Hasan'
+                : namePart === 'treasurer'
+                  ? 'Tariqul Islam'
+                  : namePart === 'rafiq'
+                    ? 'Md. Rafiqul Islam'
+                    : namePart === 'robi'
+                      ? 'Robiul Islam'
+                      : namePart,
+            fatherName: 'N/A',
+            motherName: 'N/A',
+            nidOrBirthCert: 'N/A',
+            dateOfBirth: new Date('2000-01-01'),
+            gender: 'MALE',
+            bloodGroup: 'O+',
+            isBloodDonor: true,
             phone: u.phone || '01700000000',
-          },
-          membershipType: (u.role === 'SUPER_ADMIN' || u.role === 'PRESIDENT' || u.role === 'SECRETARY' || u.role === 'TREASURER') ? 'LIFE' : 'GENERAL',
-          qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${membershipId}`,
-          joiningDate: new Date(),
-        });
-        await newMember.save();
+            presentAddress: 'রামচন্দ্রপুর, চাটমোহর, পাবনা',
+            permanentAddress: 'রামচন্দ্রপুর, চাটমোহর, পাবনা',
+            occupation:
+              u.role === 'SUPER_ADMIN'
+                ? 'সফটওয়্যার ইঞ্জিনিয়ার & ক্লাব অ্যাডমিন'
+                : u.role === 'PRESIDENT'
+                  ? 'ব্যবসায়ী'
+                  : u.role === 'SECRETARY'
+                    ? 'শিক্ষক'
+                    : u.role === 'TREASURER'
+                      ? 'ব্যাংকার'
+                      : 'সদস্য',
+            emergencyContact: {
+              name: 'জরুরি অভিভাবক',
+              relation: 'অভিভাবক',
+              phone: u.phone || '01700000000',
+            },
+            membershipType:
+              u.role === 'SUPER_ADMIN' ||
+              u.role === 'PRESIDENT' ||
+              u.role === 'SECRETARY' ||
+              u.role === 'TREASURER'
+                ? 'LIFE'
+                : 'GENERAL',
+            qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${membershipId}`,
+            joiningDate: new Date(),
+          });
+          await newMember.save();
+          memberUserIdSet.add(u._id.toString());
+        }
       }
-    }
 
-    // 2. Query member records
-    const filter: any = {};
-    if (query.bloodGroup) filter.bloodGroup = query.bloodGroup;
-    if (query.isBloodDonor !== undefined) filter.isBloodDonor = query.isBloodDonor;
-    if (query.search) {
-      filter.$or = [
-        { fullNameEn: { $regex: query.search, $options: 'i' } },
-        { fullNameBn: { $regex: query.search, $options: 'i' } },
-        { membershipId: { $regex: query.search, $options: 'i' } },
-      ];
-    }
-    const members = await this.memberModel
-      .find(filter)
-      .sort({ updatedAt: -1 })
-      .populate('userId', 'email phone role status')
-      .exec();
-
-    // Exclude unapproved/orphaned accounts and deduplicate legacy duplicate Member docs per userId
-    const allowedStatuses = query.includeSuspended ? ['ACTIVE', 'SUSPENDED'] : ['ACTIVE'];
-    const byUserId = new Map<string, MemberDocument>();
-
-    for (const member of members) {
-      const user = member.userId as any;
-      if (!user || !allowedStatuses.includes(user.status)) continue;
-
-      const uid = user._id?.toString?.() || String(user);
-      const prev = byUserId.get(uid);
-      if (!prev || (!prev.photoUrl && member.photoUrl)) {
-        byUserId.set(uid, member);
+      // 2. Query member records
+      const filter: any = {};
+      if (query.bloodGroup) filter.bloodGroup = query.bloodGroup;
+      if (query.isBloodDonor !== undefined) filter.isBloodDonor = query.isBloodDonor;
+      if (query.search) {
+        filter.$or = [
+          { fullNameEn: { $regex: query.search, $options: 'i' } },
+          { fullNameBn: { $regex: query.search, $options: 'i' } },
+          { membershipId: { $regex: query.search, $options: 'i' } },
+        ];
       }
-    }
+      const members = await this.memberModel
+        .find(filter)
+        .sort({ updatedAt: -1 })
+        .populate('userId', 'email phone role status')
+        .lean()
+        .exec();
 
-    return Array.from(byUserId.values());
+      // Exclude unapproved/orphaned accounts and deduplicate legacy duplicate Member docs per userId
+      const allowedStatuses = query.includeSuspended ? ['ACTIVE', 'SUSPENDED'] : ['ACTIVE'];
+      const byUserId = new Map<string, any>();
+
+      for (const member of members) {
+        const user = member.userId as any;
+        if (!user || !allowedStatuses.includes(user.status)) continue;
+
+        const uid = user._id?.toString?.() || String(user);
+        const prev = byUserId.get(uid);
+        if (!prev || (!prev.photoUrl && member.photoUrl)) {
+          byUserId.set(uid, member);
+        }
+      }
+
+      return Array.from(byUserId.values());
+    });
   }
 
-  async findPendingUsers(): Promise<UserDocument[]> {
-    return this.userModel.find({ status: 'PENDING' }).exec();
+  async findPendingUsers() {
+    return this.redisService.getOrSet(
+      `${MEMBERS_CACHE_PREFIX}pending`,
+      PENDING_CACHE_TTL_SEC,
+      () => this.userModel.find({ status: 'PENDING' }).lean().exec(),
+    );
   }
 
   async createDirectMember(dto: {
@@ -157,6 +210,7 @@ export class MembersService {
       joiningDate: new Date(),
     });
     await member.save();
+    await this.invalidateMembersCache();
 
     return { user, member };
   }
@@ -206,6 +260,7 @@ export class MembersService {
       await member.save();
     }
 
+    await this.invalidateMembersCache();
     return { user, member };
   }
 
@@ -223,6 +278,7 @@ export class MembersService {
       await member.save();
     }
 
+    await this.invalidateMembersCache();
     return user;
   }
 
@@ -230,12 +286,15 @@ export class MembersService {
     const user = await this.userModel.findById(userId).exec();
     if (!user) throw new NotFoundException('User not found');
     user.status = status as any;
-    return user.save();
+    const saved = await user.save();
+    await this.invalidateMembersCache();
+    return saved;
   }
 
   async deleteUserAccount(userId: string): Promise<{ success: boolean }> {
     await this.userModel.findByIdAndDelete(userId).exec();
     await this.memberModel.deleteMany({ userId }).exec();
+    await this.invalidateMembersCache();
     return { success: true };
   }
 
@@ -243,59 +302,80 @@ export class MembersService {
     return this.deleteUserAccount(userId);
   }
 
-  async findByMembershipId(membershipId: string): Promise<MemberDocument> {
-    const member = await this.memberModel
-      .findOne({ membershipId })
-      .populate('userId', 'email phone role status')
-      .exec();
-    if (!member) throw new NotFoundException('Member not found');
-    return member;
+  async findByMembershipId(membershipId: string) {
+    return this.redisService.getOrSet(
+      `${MEMBERS_CACHE_PREFIX}byId:${membershipId}`,
+      MEMBERS_CACHE_TTL_SEC,
+      async () => {
+        const member = await this.memberModel
+          .findOne({ membershipId })
+          .populate('userId', 'email phone role status')
+          .lean()
+          .exec();
+        if (!member) throw new NotFoundException('Member not found');
+        return member;
+      },
+    );
   }
 
-  async findProfileByEmail(email: string): Promise<MemberDocument> {
+  async findProfileByEmail(email: string) {
     const normalizedEmail = email?.trim().toLowerCase();
     if (!normalizedEmail) {
       throw new BadRequestException('Email is required');
     }
 
-    const user = await this.userModel.findOne({ email: normalizedEmail }).exec();
-    if (!user) {
-      throw new NotFoundException('User profile not found');
-    }
+    return this.redisService.getOrSet(
+      `${MEMBERS_CACHE_PREFIX}profile:${normalizedEmail}`,
+      MEMBERS_CACHE_TTL_SEC,
+      async () => {
+        const user = await this.userModel.findOne({ email: normalizedEmail }).exec();
+        if (!user) {
+          throw new NotFoundException('User profile not found');
+        }
 
-    let member = await this.memberModel.findOne({ userId: user._id }).populate('userId', 'email phone role status').exec();
-    if (!member) {
-      const membershipId = await generateNextMembershipId(this.memberModel);
-      const namePart = user.email.split('@')[0];
+        let member = await this.memberModel
+          .findOne({ userId: user._id })
+          .populate('userId', 'email phone role status')
+          .lean()
+          .exec();
+        if (!member) {
+          const membershipId = await generateNextMembershipId(this.memberModel);
+          const namePart = user.email.split('@')[0];
 
-      member = new this.memberModel({
-        userId: user._id,
-        membershipId,
-        fullNameBn: namePart,
-        fullNameEn: namePart,
-        fatherName: 'N/A',
-        motherName: 'N/A',
-        nidOrBirthCert: 'N/A',
-        dateOfBirth: new Date('2000-01-01'),
-        gender: 'MALE',
-        bloodGroup: 'O+',
-        isBloodDonor: true,
-        phone: user.phone || '01700000000',
-        presentAddress: 'রামচন্দ্রপুর, চাটমোহর, পাবনা',
-        permanentAddress: 'রামচন্দ্রপুর, চাটমোহর, পাবনা',
-        occupation: 'সদস্য',
-        emergencyContact: {
-          name: 'জরুরি অভিভাবক',
-          relation: 'অভিভাবক',
-          phone: user.phone || '01700000000',
-        },
-        qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${membershipId}`,
-        joiningDate: new Date(),
-      });
-      await member.save();
-      member = await this.memberModel.findOne({ userId: user._id }).populate('userId', 'email phone role status').exec();
-    }
-    return member;
+          const created = new this.memberModel({
+            userId: user._id,
+            membershipId,
+            fullNameBn: namePart,
+            fullNameEn: namePart,
+            fatherName: 'N/A',
+            motherName: 'N/A',
+            nidOrBirthCert: 'N/A',
+            dateOfBirth: new Date('2000-01-01'),
+            gender: 'MALE',
+            bloodGroup: 'O+',
+            isBloodDonor: true,
+            phone: user.phone || '01700000000',
+            presentAddress: 'রামচন্দ্রপুর, চাটমোহর, পাবনা',
+            permanentAddress: 'রামচন্দ্রপুর, চাটমোহর, পাবনা',
+            occupation: 'সদস্য',
+            emergencyContact: {
+              name: 'জরুরি অভিভাবক',
+              relation: 'অভিভাবক',
+              phone: user.phone || '01700000000',
+            },
+            qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${membershipId}`,
+            joiningDate: new Date(),
+          });
+          await created.save();
+          member = await this.memberModel
+            .findOne({ userId: user._id })
+            .populate('userId', 'email phone role status')
+            .lean()
+            .exec();
+        }
+        return member;
+      },
+    );
   }
 
   async updateProfileByEmail(email: string, dto: any): Promise<MemberDocument> {
@@ -331,6 +411,7 @@ export class MembersService {
     if (dto.photoUrl !== undefined) member.photoUrl = dto.photoUrl;
 
     await member.save();
+    await this.invalidateMembersCache();
     return this.memberModel.findById(member._id).populate('userId', 'email phone role status').exec();
   }
 }

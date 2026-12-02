@@ -2,16 +2,25 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Poll, PollDocument } from './schemas/poll.schema';
+import { RedisService } from '../redis/redis.service';
+
+const VOTING_CACHE_PREFIX = 'rec:voting:';
+const VOTING_CACHE_TTL_SEC = 120;
 
 @Injectable()
 export class VotingService {
   constructor(
     @InjectModel(Poll.name)
     private readonly pollModel: Model<PollDocument>,
+    private readonly redisService: RedisService,
   ) {}
 
   async findAll() {
-    return this.pollModel.find().sort({ createdAt: -1 }).exec();
+    return this.redisService.getOrSet(
+      `${VOTING_CACHE_PREFIX}all`,
+      VOTING_CACHE_TTL_SEC,
+      () => this.pollModel.find().sort({ createdAt: -1 }).lean().exec(),
+    );
   }
 
   async create(dto: {
@@ -37,7 +46,9 @@ export class VotingService {
       totalVotes: 0,
     });
 
-    return poll.save();
+    const saved = await poll.save();
+    await this.redisService.delByPrefix(VOTING_CACHE_PREFIX);
+    return saved;
   }
 
   async castVote(pollId: string, optionIndex: number, voterIdentifier: string) {
@@ -59,12 +70,15 @@ export class VotingService {
     poll.options[optionIndex].voters.push(voterIdentifier);
     poll.totalVotes += 1;
 
-    return poll.save();
+    const saved = await poll.save();
+    await this.redisService.delByPrefix(VOTING_CACHE_PREFIX);
+    return saved;
   }
 
   async delete(id: string) {
     const result = await this.pollModel.findByIdAndDelete(id).exec();
     if (!result) throw new NotFoundException('Poll not found');
+    await this.redisService.delByPrefix(VOTING_CACHE_PREFIX);
     return result;
   }
 }

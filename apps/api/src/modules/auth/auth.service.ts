@@ -11,6 +11,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Member, MemberDocument } from '../members/schemas/member.schema';
 import { generateNextMembershipId } from '../members/members.utils';
+import { RedisService } from '../redis/redis.service';
 
 @Injectable()
 export class AuthService {
@@ -18,6 +19,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     @InjectModel(Member.name) private readonly memberModel: Model<MemberDocument>,
+    private readonly redisService: RedisService,
   ) {}
 
   async register(input: RegisterInput) {
@@ -63,6 +65,7 @@ export class AuthService {
       joiningDate: new Date(),
     });
     await member.save();
+    await this.redisService.delByPrefix('rec:members:');
 
     return {
       message:
@@ -119,6 +122,7 @@ export class AuthService {
     user.passwordHash = await bcrypt.hash(newPass, 10);
     user.status = 'ACTIVE';
     await user.save();
+    await this.redisService.delByPrefix('rec:members:');
 
     return {
       success: true,
