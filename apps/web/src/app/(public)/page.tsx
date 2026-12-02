@@ -15,7 +15,7 @@ import { FloatingWidgets } from '@/components/home/FloatingWidgets';
 
 export default function MasterHomePage() {
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-white">
+    <div className="site-shell min-h-screen">
       {/* 1. Sticky Navigation Bar */}
       <Navbar />
 

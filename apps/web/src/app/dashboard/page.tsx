@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRbac } from './layout';
+import { useRbac } from '@/lib/rbac';
 import { 
   Users, 
   Wallet, 
@@ -19,6 +19,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { IEvent, INotice, IPoll } from '@ramchandrapur/types';
+import { apiUrl } from '@/lib/api';
 
 export default function DashboardOverviewPage() {
   const { activeRole, userEmail } = useRbac();
@@ -34,12 +35,12 @@ export default function DashboardOverviewPage() {
       try {
         const emailToUse = userEmail || localStorage.getItem('user_email') || '';
         const [sumRes, memRes, evtRes, notRes, pollRes, profRes] = await Promise.all([
-          fetch('http://localhost:5000/api/v1/finance/summary').catch(() => null),
-          fetch('http://localhost:5000/api/v1/members').catch(() => null),
-          fetch('http://localhost:5000/api/v1/events').catch(() => null),
-          fetch('http://localhost:5000/api/v1/notices').catch(() => null),
-          fetch('http://localhost:5000/api/v1/voting').catch(() => null),
-          emailToUse ? fetch(`http://localhost:5000/api/v1/members/profile/me?email=${encodeURIComponent(emailToUse)}`).catch(() => null) : Promise.resolve(null),
+          fetch(apiUrl('/finance/summary')).catch(() => null),
+          fetch(apiUrl('/members')).catch(() => null),
+          fetch(apiUrl('/events')).catch(() => null),
+          fetch(apiUrl('/notices')).catch(() => null),
+          fetch(apiUrl('/voting')).catch(() => null),
+          emailToUse ? fetch(apiUrl(`/members/profile/me?email=${encodeURIComponent(emailToUse)}`)).catch(() => null) : Promise.resolve(null),
         ]);
 
         if (sumRes && sumRes.ok) {

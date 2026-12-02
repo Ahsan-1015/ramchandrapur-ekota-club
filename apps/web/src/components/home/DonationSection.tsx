@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Wallet, TrendingUp, TrendingDown, DollarSign, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { IFinanceTransaction } from '@ramchandrapur/types';
+import { apiUrl } from '@/lib/api';
 
 export function DonationSection() {
   const [summary, setSummary] = useState<{ totalIncome: number; totalExpense: number; balance: number } | null>(null);
@@ -13,8 +14,8 @@ export function DonationSection() {
     async function loadFinance() {
       try {
         const [sumRes, txnRes] = await Promise.all([
-          fetch('http://localhost:5000/api/v1/finance/summary').catch(() => null),
-          fetch('http://localhost:5000/api/v1/finance/transactions').catch(() => null),
+          fetch(apiUrl('/finance/summary')).catch(() => null),
+          fetch(apiUrl('/finance/transactions')).catch(() => null),
         ]);
 
         if (sumRes && sumRes.ok) {

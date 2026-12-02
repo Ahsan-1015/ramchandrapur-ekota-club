@@ -10,6 +10,7 @@ import { LoginInput, RegisterInput } from '@ramchandrapur/validation';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Member, MemberDocument } from '../members/schemas/member.schema';
+import { generateNextMembershipId } from '../members/members.utils';
 
 @Injectable()
 export class AuthService {
@@ -20,7 +21,8 @@ export class AuthService {
   ) {}
 
   async register(input: RegisterInput) {
-    const existing = await this.usersService.findByEmail(input.email);
+    const email = input.email.trim().toLowerCase();
+    const existing = await this.usersService.findByEmail(email);
     if (existing) {
       throw new ConflictException('User with this email already exists');
     }
@@ -28,64 +30,52 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(input.password, 10);
 
     const user = await this.usersService.create({
-      email: input.email,
+      email,
       phone: input.phone,
       passwordHash,
       role: 'MEMBER',
       status: 'PENDING',
     });
 
+    const membershipId = await generateNextMembershipId(this.memberModel);
+    const member = new this.memberModel({
+      userId: user._id,
+      membershipId,
+      fullNameBn: input.fullNameBn.trim(),
+      fullNameEn: input.fullNameEn.trim(),
+      fatherName: input.fatherName.trim(),
+      motherName: input.motherName.trim(),
+      dateOfBirth: new Date(input.dateOfBirth),
+      gender: input.gender,
+      bloodGroup: input.bloodGroup,
+      isBloodDonor: input.isBloodDonor,
+      nidOrBirthCert: input.nidOrBirthCert.trim(),
+      occupation: input.occupation.trim(),
+      presentAddress: input.presentAddress.trim(),
+      permanentAddress: input.permanentAddress.trim(),
+      emergencyContact: {
+        name: input.emergencyContactName.trim(),
+        relation: input.emergencyContactRelation.trim(),
+        phone: input.emergencyContactPhone.trim(),
+      },
+      membershipType: input.membershipType,
+      qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${membershipId}`,
+      joiningDate: new Date(),
+    });
+    await member.save();
+
     return {
       message:
         'Registration submitted successfully. Please wait for committee approval.',
       userId: user._id,
+      membershipId: member.membershipId,
     };
   }
 
   async login(input: LoginInput) {
-    let user = await this.usersService.findByEmail(input.email);
-
-    // If user does not exist in database, create & activate automatically for seamless access
+    const user = await this.usersService.findByEmail(input.email.trim().toLowerCase());
     if (!user) {
-      const passwordHash = await bcrypt.hash(input.password || '88888888', 10);
-      user = await this.usersService.create({
-        email: input.email,
-        phone: '01700000000',
-        passwordHash,
-        role: input.email.includes('admin') ? 'SUPER_ADMIN' : 'MEMBER',
-        status: 'ACTIVE',
-      });
-
-      // Auto-create Member profile
-      const count = await this.memberModel.countDocuments().exec();
-      const membershipId = `REC-2026-${(count + 1).toString().padStart(4, '0')}`;
-      const namePart = input.email.split('@')[0];
-
-      const member = new this.memberModel({
-        userId: user._id,
-        membershipId,
-        fullNameBn: namePart,
-        fullNameEn: namePart,
-        fatherName: 'N/A',
-        motherName: 'N/A',
-        nidOrBirthCert: 'N/A',
-        dateOfBirth: new Date('2000-01-01'),
-        gender: 'MALE',
-        bloodGroup: 'O+',
-        isBloodDonor: true,
-        phone: '01700000000',
-        presentAddress: 'রামচন্দ্রপুর, চাটমোহর, পাবনা',
-        permanentAddress: 'রামচন্দ্রপুর, চাটমোহর, পাবনা',
-        occupation: 'সদস্য',
-        emergencyContact: {
-          name: 'জরুরি অভিভাবক',
-          relation: 'অভিভাবক',
-          phone: '01700000000',
-        },
-        qrCodeUrl: `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${membershipId}`,
-        joiningDate: new Date(),
-      });
-      await member.save();
+      throw new UnauthorizedException('No account was found for this email');
     }
 
     if (user.status === 'PENDING') {
@@ -96,15 +86,13 @@ export class AuthService {
       throw new UnauthorizedException('Your account has been suspended or rejected');
     }
 
-    // Verify password hash or update hash for active users
-    let isMatch = await bcrypt.compare(input.password, user.passwordHash);
+    const isMatch = await bcrypt.compare(input.password, user.passwordHash);
     if (!isMatch) {
-      // If password hash was hardcoded or doesn't match, update hash to input.password for seamless login
-      const newHash = await bcrypt.hash(input.password, 10);
-      user.passwordHash = newHash;
-      await user.save();
-      isMatch = true;
+      throw new UnauthorizedException('Incorrect email or password');
     }
+
+    user.lastLoginAt = new Date();
+    await user.save();
 
     const payload = { sub: user._id.toString(), email: user.email, role: user.role };
     const accessToken = this.jwtService.sign(payload);

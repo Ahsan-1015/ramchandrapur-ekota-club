@@ -14,7 +14,8 @@ import {
   Ban 
 } from 'lucide-react';
 import { Role } from '@ramchandrapur/types';
-import { useRbac } from '../layout';
+import { useRbac } from '@/lib/rbac';
+import { apiUrl } from '@/lib/api';
 
 interface IMemberItem {
   _id: string;
@@ -83,14 +84,12 @@ export default function MembersDashboardPage() {
   async function fetchMembers() {
     setLoading(true);
     try {
-      let url = 'http://localhost:5000/api/v1/members';
       const params = new URLSearchParams();
+      params.append('includeSuspended', 'true');
       if (bloodFilter) params.append('bloodGroup', bloodFilter);
       if (search) params.append('search', search);
 
-      if (params.toString()) {
-        url += `?${params.toString()}`;
-      }
+      const url = apiUrl(`/members?${params.toString()}`);
 
       const res = await fetch(url);
       const data = await res.json();
@@ -106,7 +105,7 @@ export default function MembersDashboardPage() {
 
   async function fetchPendingRequests() {
     try {
-      const res = await fetch('http://localhost:5000/api/v1/members/pending');
+      const res = await fetch(apiUrl('/members/pending'));
       const data = await res.json();
       if (data.success) {
         setPendingRequests(data.data);
@@ -124,7 +123,7 @@ export default function MembersDashboardPage() {
 
     const roleToAssign = selectedRoles[userId] || 'MEMBER';
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/members/approve/${userId}`, {
+      const res = await fetch(apiUrl(`/members/approve/${userId}`), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role: roleToAssign }),
@@ -149,7 +148,7 @@ export default function MembersDashboardPage() {
     }
 
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/members/user/${userId}/role`, {
+      const res = await fetch(apiUrl(`/members/user/${userId}/role`), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role: newRole }),
@@ -172,7 +171,7 @@ export default function MembersDashboardPage() {
 
     const nextStatus = currentStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/members/user/${userId}/status`, {
+      const res = await fetch(apiUrl(`/members/user/${userId}/status`), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: nextStatus }),
@@ -196,7 +195,7 @@ export default function MembersDashboardPage() {
     if (!confirm(`আপনি কি নিশ্চিত যে সদস্য "${email}"-কে চিরতরে মুছে ফেলতে চান?`)) return;
 
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/members/user/${userId}`, {
+      const res = await fetch(apiUrl(`/members/user/${userId}`), {
         method: 'DELETE',
       });
       const data = await res.json();
@@ -213,7 +212,7 @@ export default function MembersDashboardPage() {
     if (!canApprove) return;
 
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/members/reject/${userId}`, {
+      const res = await fetch(apiUrl(`/members/reject/${userId}`), {
         method: 'DELETE',
       });
       const data = await res.json();
@@ -231,7 +230,7 @@ export default function MembersDashboardPage() {
     if (!canManageRoles) return;
 
     try {
-      const res = await fetch('http://localhost:5000/api/v1/members/create', {
+      const res = await fetch(apiUrl('/members/create'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newMember),

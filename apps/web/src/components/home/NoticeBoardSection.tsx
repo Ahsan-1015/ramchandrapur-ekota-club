@@ -4,13 +4,14 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Bell, Pin, ArrowRight, Download, FileText } from 'lucide-react';
 import { INotice } from '@ramchandrapur/types';
+import { apiUrl } from '@/lib/api';
 
 export function NoticeBoardSection() {
   const [notices, setNotices] = useState<INotice[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('http://localhost:5000/api/v1/notices')
+    fetch(apiUrl('/notices'))
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.data)) {

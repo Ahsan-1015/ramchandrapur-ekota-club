@@ -17,7 +17,8 @@ import {
   Award, 
   HeartHandshake 
 } from 'lucide-react';
-import { useRbac } from '../layout';
+import { useRbac } from '@/lib/rbac';
+import { apiUrl } from '@/lib/api';
 
 export default function ProfileSettingsDashboardPage() {
   const { userEmail, activeRole } = useRbac();
@@ -67,7 +68,7 @@ export default function ProfileSettingsDashboardPage() {
     setLoading(true);
     try {
       const emailToUse = userEmail || localStorage.getItem('user_email') || '';
-      const res = await fetch(`http://localhost:5000/api/v1/members/profile/me?email=${encodeURIComponent(emailToUse)}`);
+      const res = await fetch(apiUrl(`/members/profile/me?email=${encodeURIComponent(emailToUse)}`));
       const data = await res.json();
       if (data.success && data.data) {
         const d = data.data;
@@ -127,7 +128,7 @@ export default function ProfileSettingsDashboardPage() {
       : [];
 
     try {
-      const res = await fetch('http://localhost:5000/api/v1/members/profile/update', {
+      const res = await fetch(apiUrl('/members/profile/update'), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

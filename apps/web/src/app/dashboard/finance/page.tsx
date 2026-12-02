@@ -11,6 +11,7 @@ import {
   AlertCircle, 
   X 
 } from 'lucide-react';
+import { apiUrl } from '@/lib/api';
 
 interface ITransactionItem {
   _id: string;
@@ -57,8 +58,8 @@ export default function FinanceDashboardPage() {
     setLoading(true);
     try {
       const [sumRes, txnRes] = await Promise.all([
-        fetch('http://localhost:5000/api/v1/finance/summary', { credentials: 'include' }),
-        fetch('http://localhost:5000/api/v1/finance/transactions', { credentials: 'include' }),
+        fetch(apiUrl('/finance/summary'), { credentials: 'include' }),
+        fetch(apiUrl('/finance/transactions'), { credentials: 'include' }),
       ]);
 
       const sumData = await sumRes.json();
@@ -76,7 +77,7 @@ export default function FinanceDashboardPage() {
   const handleCreateTransaction = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch('http://localhost:5000/api/v1/finance/transactions', {
+      const res = await fetch(apiUrl('/finance/transactions'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -304,7 +305,7 @@ export default function FinanceDashboardPage() {
                 >
                   <option value="BKASH">bKash (বিকাশ)</option>
                   <option value="NAGAD">Nagad (নগদ)</option>
-                  <option value="BANK">Bank Transfer (ব্যাংক)</option>
+                  <option value="BANK_TRANSFER">Bank Transfer (ব্যাংক)</option>
                   <option value="CASH">Cash (নগদ ক্যাশ)</option>
                 </select>
               </div>

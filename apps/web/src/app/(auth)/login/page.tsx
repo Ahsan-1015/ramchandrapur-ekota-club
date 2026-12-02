@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { HeartHandshake, Lock, Mail, ArrowRight, AlertCircle } from 'lucide-react';
+import { apiUrl } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,9 +19,10 @@ export default function LoginPage() {
     setError('');
 
     try {
-      const res = await fetch('http://localhost:5000/api/v1/auth/login', {
+      const res = await fetch(apiUrl('/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
       const resData = await res.json();
@@ -30,6 +32,7 @@ export default function LoginPage() {
       }
 
       const userData = resData.data?.user || resData.user;
+      const accessToken = resData.data?.accessToken;
       const userRole = userData?.role || 'MEMBER';
       const userEmail = userData?.email || email;
 
@@ -37,6 +40,7 @@ export default function LoginPage() {
       if (typeof window !== 'undefined') {
         localStorage.setItem('user_email', userEmail);
         localStorage.setItem('user_role', userRole);
+        if (accessToken) localStorage.setItem('access_token', accessToken);
         document.cookie = `isLoggedIn=true; path=/; max-age=86400`;
         document.cookie = `user_role=${userRole}; path=/; max-age=86400`;
         document.cookie = `user_email=${userEmail}; path=/; max-age=86400`;

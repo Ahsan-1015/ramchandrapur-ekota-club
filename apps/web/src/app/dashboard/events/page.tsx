@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, PlusCircle, MapPin, Clock, QrCode, Users, Trash2, CheckCircle2, AlertCircle, X, ShieldCheck } from 'lucide-react';
 import { IEvent, EventStatus } from '@ramchandrapur/types';
+import { apiUrl } from '@/lib/api';
 
 export default function EventsDashboardPage() {
   const [events, setEvents] = useState<IEvent[]>([]);
@@ -34,7 +35,7 @@ export default function EventsDashboardPage() {
   async function fetchEvents() {
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:5000/api/v1/events');
+      const res = await fetch(apiUrl('/events'));
       const data = await res.json();
       if (data.success) {
         setEvents(data.data);
@@ -49,7 +50,7 @@ export default function EventsDashboardPage() {
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch('http://localhost:5000/api/v1/events', {
+      const res = await fetch(apiUrl('/events'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -73,7 +74,7 @@ export default function EventsDashboardPage() {
 
   const handleUpdateStatus = async (eventId: string, newStatus: EventStatus) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/events/${eventId}/status`, {
+      const res = await fetch(apiUrl(`/events/${eventId}/status`), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus }),
@@ -91,7 +92,7 @@ export default function EventsDashboardPage() {
   const handleDeleteEvent = async (eventId: string) => {
     if (!confirm('আপনি কি সত্যিই এই ইভেন্টটি মুছে ফেলতে চান?')) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/events/${eventId}`, {
+      const res = await fetch(apiUrl(`/events/${eventId}`), {
         method: 'DELETE',
       });
       const data = await res.json();
@@ -106,7 +107,7 @@ export default function EventsDashboardPage() {
 
   const handleRecordAttendance = async (eventId: string) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/events/${eventId}/attend`, {
+      const res = await fetch(apiUrl(`/events/${eventId}/attend`), {
         method: 'POST',
       });
       const data = await res.json();

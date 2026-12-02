@@ -12,8 +12,23 @@ async function bootstrap() {
   app.use(helmet());
   app.use(cookieParser());
   
+  const envOrigins = (process.env.CLIENT_URL || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const devOrigins =
+    process.env.NODE_ENV !== 'production'
+      ? ['http://localhost:3000', 'http://127.0.0.1:3000']
+      : [];
+  const allowedOrigins = Array.from(
+    new Set([
+      ...(envOrigins.length > 0 ? envOrigins : ['http://localhost:3000', 'http://127.0.0.1:3000']),
+      ...devOrigins,
+    ]),
+  );
+
   app.enableCors({
-    origin: process.env.CLIENT_URL || 'http://localhost:3000',
+    origin: allowedOrigins,
     credentials: true,
   });
 

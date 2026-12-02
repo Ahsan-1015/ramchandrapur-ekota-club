@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, createContext, useContext } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Role } from '@ramchandrapur/types';
+import { apiUrl } from '@/lib/api';
+import { RbacContext } from '@/lib/rbac';
 import { 
   User,
   Users, 
@@ -22,23 +24,6 @@ import {
   Home, 
   ArrowLeft 
 } from 'lucide-react';
-
-// Context for Active User Role
-interface IRbacContext {
-  activeRole: Role;
-  setActiveRole: (role: Role) => void;
-  loggedInRole: Role;
-  userEmail: string;
-}
-
-const RbacContext = createContext<IRbacContext>({
-  activeRole: 'SUPER_ADMIN',
-  setActiveRole: () => {},
-  loggedInRole: 'SUPER_ADMIN',
-  userEmail: '',
-});
-
-export const useRbac = () => useContext(RbacContext);
 
 export default function DashboardLayout({
   children,
@@ -82,7 +67,7 @@ export default function DashboardLayout({
 
       // Fetch live user role from MongoDB to keep in sync when Super Admin updates role
       if (initialEmail) {
-        fetch(`http://localhost:5000/api/v1/members/profile/me?email=${encodeURIComponent(initialEmail)}`)
+        fetch(apiUrl(`/members/profile/me?email=${encodeURIComponent(initialEmail)}`))
           .then((res) => res.json())
           .then((data) => {
             if (data.success && data.data?.userId?.role) {

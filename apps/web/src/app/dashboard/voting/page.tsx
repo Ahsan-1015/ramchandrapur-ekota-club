@@ -3,11 +3,15 @@
 import React, { useEffect, useState } from 'react';
 import { Vote, PlusCircle, CheckCircle2, AlertCircle, Trash2, X } from 'lucide-react';
 import { IPoll } from '@ramchandrapur/types';
-import { useRbac } from '../layout';
+import { useRbac } from '@/lib/rbac';
+import { apiUrl } from '@/lib/api';
 
 export default function VotingDashboardPage() {
   const { userEmail } = useRbac();
-  const voterIdentifier = userEmail || localStorage.getItem('user_email') || 'anonymous_user';
+  const voterIdentifier =
+    userEmail ||
+    (typeof window !== 'undefined' ? localStorage.getItem('user_email') : null) ||
+    'anonymous_user';
 
   const [polls, setPolls] = useState<IPoll[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,7 +35,7 @@ export default function VotingDashboardPage() {
   async function fetchPolls() {
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:5000/api/v1/voting');
+      const res = await fetch(apiUrl('/voting'));
       const data = await res.json();
       if (data.success) {
         setPolls(data.data);
@@ -68,7 +72,7 @@ export default function VotingDashboardPage() {
     }
 
     try {
-      const res = await fetch('http://localhost:5000/api/v1/voting', {
+      const res = await fetch(apiUrl('/voting'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question, description, options: cleanOptions }),
@@ -91,7 +95,7 @@ export default function VotingDashboardPage() {
 
   const handleCastVote = async (pollId: string, optionIndex: number) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/voting/${pollId}/vote`, {
+      const res = await fetch(apiUrl(`/voting/${pollId}/vote`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ optionIndex, voterIdentifier }),
@@ -111,7 +115,7 @@ export default function VotingDashboardPage() {
   const handleDeletePoll = async (pollId: string) => {
     if (!confirm('আপনি কি সত্যিই এই পোলটি মুছে ফেলতে চান?')) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/voting/${pollId}`, {
+      const res = await fetch(apiUrl(`/voting/${pollId}`), {
         method: 'DELETE',
       });
       const data = await res.json();

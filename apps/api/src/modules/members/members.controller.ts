@@ -14,11 +14,13 @@ export class MembersController {
     @Query('bloodGroup') bloodGroup?: string,
     @Query('isBloodDonor') isBloodDonor?: boolean,
     @Query('search') search?: string,
+    @Query('includeSuspended') includeSuspended?: string,
   ) {
     const data = await this.membersService.findAll({
       bloodGroup,
       isBloodDonor: isBloodDonor !== undefined ? String(isBloodDonor) === 'true' : undefined,
       search,
+      includeSuspended: includeSuspended === 'true',
     });
     return { success: true, data };
   }

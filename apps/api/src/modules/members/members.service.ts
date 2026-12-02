@@ -4,6 +4,7 @@ import { Model } from 'mongoose';
 import { Member, MemberDocument } from './schemas/member.schema';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { Role } from '@ramchandrapur/types';
+import { generateNextMembershipId } from './members.utils';
 
 @Injectable()
 export class MembersService {
@@ -12,15 +13,19 @@ export class MembersService {
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
   ) {}
 
-  async findAll(query: { bloodGroup?: string; isBloodDonor?: boolean; search?: string }) {
+  async findAll(query: {
+    bloodGroup?: string;
+    isBloodDonor?: boolean;
+    search?: string;
+    includeSuspended?: boolean;
+  }) {
     // 1. Ensure all active Users have a corresponding Member profile
     const activeUsers = await this.userModel.find({ status: { $in: ['ACTIVE', 'SUSPENDED'] } }).exec();
     
     for (const u of activeUsers) {
       const existingMember = await this.memberModel.findOne({ userId: u._id }).exec();
       if (!existingMember) {
-        const count = await this.memberModel.countDocuments().exec();
-        const membershipId = `REC-2026-${(count + 1).toString().padStart(4, '0')}`;
+        const membershipId = await generateNextMembershipId(this.memberModel);
         const namePart = u.email.split('@')[0];
 
         const newMember = new this.memberModel({
@@ -72,7 +77,28 @@ export class MembersService {
         { membershipId: { $regex: query.search, $options: 'i' } },
       ];
     }
-    return this.memberModel.find(filter).populate('userId', 'email phone role status').exec();
+    const members = await this.memberModel
+      .find(filter)
+      .sort({ updatedAt: -1 })
+      .populate('userId', 'email phone role status')
+      .exec();
+
+    // Exclude unapproved/orphaned accounts and deduplicate legacy duplicate Member docs per userId
+    const allowedStatuses = query.includeSuspended ? ['ACTIVE', 'SUSPENDED'] : ['ACTIVE'];
+    const byUserId = new Map<string, MemberDocument>();
+
+    for (const member of members) {
+      const user = member.userId as any;
+      if (!user || !allowedStatuses.includes(user.status)) continue;
+
+      const uid = user._id?.toString?.() || String(user);
+      const prev = byUserId.get(uid);
+      if (!prev || (!prev.photoUrl && member.photoUrl)) {
+        byUserId.set(uid, member);
+      }
+    }
+
+    return Array.from(byUserId.values());
   }
 
   async findPendingUsers(): Promise<UserDocument[]> {
@@ -103,8 +129,7 @@ export class MembersService {
     });
     await user.save();
 
-    const count = await this.memberModel.countDocuments().exec();
-    const membershipId = `REC-2026-${(count + 1).toString().padStart(4, '0')}`;
+    const membershipId = await generateNextMembershipId(this.memberModel);
 
     const member = new this.memberModel({
       userId: user._id,
@@ -147,8 +172,7 @@ export class MembersService {
 
     let member = await this.memberModel.findOne({ userId: user._id }).exec();
     if (!member) {
-      const count = await this.memberModel.countDocuments().exec();
-      const membershipId = `REC-2026-${(count + 1).toString().padStart(4, '0')}`;
+      const membershipId = await generateNextMembershipId(this.memberModel);
       const namePart = user.email.split('@')[0];
 
       member = new this.memberModel({
@@ -211,7 +235,7 @@ export class MembersService {
 
   async deleteUserAccount(userId: string): Promise<{ success: boolean }> {
     await this.userModel.findByIdAndDelete(userId).exec();
-    await this.memberModel.findOneAndDelete({ userId }).exec();
+    await this.memberModel.deleteMany({ userId }).exec();
     return { success: true };
   }
 
@@ -229,23 +253,19 @@ export class MembersService {
   }
 
   async findProfileByEmail(email: string): Promise<MemberDocument> {
-    let user = await this.userModel.findOne({ email }).exec();
+    const normalizedEmail = email?.trim().toLowerCase();
+    if (!normalizedEmail) {
+      throw new BadRequestException('Email is required');
+    }
+
+    const user = await this.userModel.findOne({ email: normalizedEmail }).exec();
     if (!user) {
-      user = new this.userModel({
-        email,
-        phone: '01700000000',
-        passwordHash: '$2a$10$cACne3td7WIkzO/gaDfQUedJWTKhFBTTy.lsWf4x0joyko6cykgp2',
-        role: 'MEMBER',
-        status: 'ACTIVE',
-        isEmailVerified: true,
-      });
-      await user.save();
+      throw new NotFoundException('User profile not found');
     }
 
     let member = await this.memberModel.findOne({ userId: user._id }).populate('userId', 'email phone role status').exec();
     if (!member) {
-      const count = await this.memberModel.countDocuments().exec();
-      const membershipId = `REC-2026-${(count + 1).toString().padStart(4, '0')}`;
+      const membershipId = await generateNextMembershipId(this.memberModel);
       const namePart = user.email.split('@')[0];
 
       member = new this.memberModel({
@@ -279,7 +299,8 @@ export class MembersService {
   }
 
   async updateProfileByEmail(email: string, dto: any): Promise<MemberDocument> {
-    const user = await this.userModel.findOne({ email }).exec();
+    const normalizedEmail = email?.trim().toLowerCase();
+    const user = await this.userModel.findOne({ email: normalizedEmail }).exec();
     if (!user) throw new NotFoundException('User not found');
 
     if (dto.phone) {

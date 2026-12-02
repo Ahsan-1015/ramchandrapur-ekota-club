@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { HeartHandshake, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { apiUrl } from '@/lib/api';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -33,7 +34,7 @@ export default function RegisterPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
     setFormData((prev) => ({
       ...prev,
@@ -48,7 +49,7 @@ export default function RegisterPage() {
     setSuccessMsg('');
 
     try {
-      const res = await fetch('http://localhost:5000/api/v1/auth/register', {
+      const res = await fetch(apiUrl('/auth/register'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
@@ -123,6 +124,34 @@ export default function RegisterPage() {
                 />
               </div>
             </div>
+
+            <div className="grid md:grid-cols-3 gap-4">
+              <div>
+                <label className="text-xs font-semibold text-slate-400 block mb-1">জন্ম তারিখ</label>
+                <input type="date" name="dateOfBirth" required value={formData.dateOfBirth} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-400 block mb-1">লিঙ্গ</label>
+                <select name="gender" value={formData.gender} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none">
+                  <option value="MALE">পুরুষ</option><option value="FEMALE">নারী</option><option value="OTHER">অন্যান্য</option>
+                </select>
+              </div>
+              <label className="flex items-end gap-2 pb-2 text-sm text-slate-300"><input type="checkbox" name="isBloodDonor" checked={formData.isBloodDonor} onChange={handleChange} className="h-4 w-4 accent-emerald-500" /> রক্তদান করতে আগ্রহী</label>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4">
+              <div><label className="text-xs font-semibold text-slate-400 block mb-1">পিতার নাম</label><input type="text" name="fatherName" required value={formData.fatherName} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div>
+              <div><label className="text-xs font-semibold text-slate-400 block mb-1">মাতার নাম</label><input type="text" name="motherName" required value={formData.motherName} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div>
+              <div><label className="text-xs font-semibold text-slate-400 block mb-1">এনআইডি / জন্মসনদ নম্বর</label><input type="text" name="nidOrBirthCert" required minLength={10} value={formData.nidOrBirthCert} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div>
+              <div><label className="text-xs font-semibold text-slate-400 block mb-1">পেশা</label><input type="text" name="occupation" required value={formData.occupation} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4">
+              <div><label className="text-xs font-semibold text-slate-400 block mb-1">বর্তমান ঠিকানা</label><textarea name="presentAddress" required value={formData.presentAddress} onChange={handleChange} rows={2} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div>
+              <div><label className="text-xs font-semibold text-slate-400 block mb-1">স্থায়ী ঠিকানা</label><textarea name="permanentAddress" required value={formData.permanentAddress} onChange={handleChange} rows={2} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div>
+            </div>
+
+            <div className="border-t border-slate-800 pt-5"><p className="mb-3 text-sm font-medium text-slate-200">জরুরি যোগাযোগ</p><div className="grid md:grid-cols-3 gap-4"><div><label className="text-xs font-semibold text-slate-400 block mb-1">নাম</label><input type="text" name="emergencyContactName" required value={formData.emergencyContactName} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div><div><label className="text-xs font-semibold text-slate-400 block mb-1">সম্পর্ক</label><input type="text" name="emergencyContactRelation" required value={formData.emergencyContactRelation} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div><div><label className="text-xs font-semibold text-slate-400 block mb-1">মোবাইল নম্বর</label><input type="tel" name="emergencyContactPhone" required minLength={11} value={formData.emergencyContactPhone} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div></div></div>
 
             <div className="grid md:grid-cols-2 gap-4">
               <div>

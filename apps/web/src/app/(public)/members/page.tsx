@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Users, Droplet, MapPin, Phone, ArrowLeft, CheckCircle2, User } from 'lucide-react';
 import { IMember, BloodGroup } from '@ramchandrapur/types';
+import { apiUrl } from '@/lib/api';
 
 export default function PublicMembersPage() {
   const [members, setMembers] = useState<IMember[]>([]);
@@ -19,7 +20,7 @@ export default function PublicMembersPage() {
   async function fetchMembers() {
     setLoading(true);
     try {
-      let url = 'http://localhost:5000/api/v1/members';
+      let url = apiUrl('/members');
       if (bloodFilter) url += `?bloodGroup=${encodeURIComponent(bloodFilter)}`;
       const res = await fetch(url);
       const data = await res.json();

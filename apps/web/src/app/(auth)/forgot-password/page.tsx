@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { HeartHandshake, KeyRound, Mail, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
+import { apiUrl } from '@/lib/api';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -18,7 +19,7 @@ export default function ForgotPasswordPage() {
     setMessage(null);
 
     try {
-      const res = await fetch('http://localhost:5000/api/v1/auth/forgot-password', {
+      const res = await fetch(apiUrl('/auth/forgot-password'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, newPassword }),

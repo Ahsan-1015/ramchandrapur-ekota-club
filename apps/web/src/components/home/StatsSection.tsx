@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Users, Droplet, Wallet, Calendar, ShieldCheck, Activity } from 'lucide-react';
+import { Users, Droplet, Wallet, Calendar } from 'lucide-react';
+import { apiUrl } from '@/lib/api';
 
 export function StatsSection() {
   const [stats, setStats] = useState({
@@ -16,10 +17,10 @@ export function StatsSection() {
     async function loadStats() {
       try {
         const [memRes, donorRes, finRes, evtRes] = await Promise.all([
-          fetch('http://localhost:5000/api/v1/members').catch(() => null),
-          fetch('http://localhost:5000/api/v1/members?isBloodDonor=true').catch(() => null),
-          fetch('http://localhost:5000/api/v1/finance/summary').catch(() => null),
-          fetch('http://localhost:5000/api/v1/events').catch(() => null),
+          fetch(apiUrl('/members')).catch(() => null),
+          fetch(apiUrl('/members?isBloodDonor=true')).catch(() => null),
+          fetch(apiUrl('/finance/summary')).catch(() => null),
+          fetch(apiUrl('/events')).catch(() => null),
         ]);
 
         let membersCount = 0;
@@ -46,7 +47,7 @@ export function StatsSection() {
 
         setStats({
           membersCount,
-          donorsCount: donorsCount || Math.max(membersCount, 12),
+          donorsCount,
           fundBalance,
           eventsCount,
           loading: false,
@@ -65,57 +66,42 @@ export function StatsSection() {
       label: 'নিবন্ধিত সদস্য',
       sub: 'ডাটাবেস রেকর্ডেড',
       icon: Users,
-      color: 'text-emerald-400',
-      bgColor: 'bg-emerald-500/10 border-emerald-500/20',
     },
     {
       value: stats.loading ? '...' : `${stats.donorsCount} জন`,
       label: 'স্বচ্ছাসেবী রক্তদাতা',
       sub: 'জরুরি সেবা প্রস্তুত',
       icon: Droplet,
-      color: 'text-rose-400',
-      bgColor: 'bg-rose-500/10 border-rose-500/20',
     },
     {
       value: stats.loading ? '...' : `৳ ${stats.fundBalance.toLocaleString()}`,
       label: 'স্বচ্ছ ক্লাব ফান্ড',
       sub: 'উন্মুক্ত রসিদ লেজার',
       icon: Wallet,
-      color: 'text-cyan-400',
-      bgColor: 'bg-cyan-500/10 border-cyan-500/20',
     },
     {
       value: stats.loading ? '...' : `${stats.eventsCount} টি`,
       label: 'সামাজিক ইভেন্ট',
       sub: 'ক্রীড়া ও ক্যাম্প',
       icon: Calendar,
-      color: 'text-amber-400',
-      bgColor: 'bg-amber-500/10 border-amber-500/20',
     },
   ];
 
   return (
-    <section className="border-y border-slate-800/80 bg-slate-900/40 py-14 px-6 relative overflow-hidden">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+    <section className="border-y border-slate-800 bg-slate-900/40 py-12">
+      <div className="site-wrap grid grid-cols-2 lg:grid-cols-4">
         {items.map((s, idx) => {
           const Icon = s.icon;
           return (
             <div
               key={idx}
-              className="bg-slate-900/80 border border-slate-800/90 p-6 rounded-3xl space-y-3 hover:border-slate-700 transition-all duration-300 shadow-xl hover:-translate-y-1 group"
+              className="border-b border-slate-800 px-4 py-5 first:pl-0 even:border-l lg:border-b-0 lg:border-l lg:px-7 lg:first:border-l-0"
             >
-              <div className="flex justify-between items-center">
-                <span className={`p-2.5 rounded-2xl border ${s.bgColor}`}>
-                  <Icon className={`w-5 h-5 ${s.color}`} />
-                </span>
-                <span className="text-[10px] font-mono uppercase tracking-widest text-slate-500 font-bold bg-slate-950 px-2.5 py-1 rounded-full border border-slate-800">
-                  LIVE DB
-                </span>
-              </div>
+              <div className="flex items-center gap-2 font-mono text-[10px] text-slate-400"><Icon className="h-3.5 w-3.5 text-emerald-400" /> বর্তমান রেকর্ড</div>
               <div>
-                <p className="text-3xl font-black text-slate-100 tracking-tight">{s.value}</p>
-                <p className="text-xs font-bold text-slate-300 uppercase tracking-wider mt-1">{s.label}</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">{s.sub}</p>
+                <p className="mt-3 text-3xl font-medium tracking-tight text-slate-100 tabular-nums">{s.value}</p>
+                <p className="mt-1 text-sm font-medium text-slate-200">{s.label}</p>
+                <p className="mt-1 text-xs text-slate-400">{s.sub}</p>
               </div>
             </div>
           );

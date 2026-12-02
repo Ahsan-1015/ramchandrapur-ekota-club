@@ -31,31 +31,27 @@ export function FloatingWidgets() {
 
   return (
     <>
-      {/* Top Scroll Progress Bar */}
       <div className="fixed top-0 left-0 right-0 h-1 bg-slate-900 z-50 pointer-events-none">
         <div
-          className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-rose-500 transition-all duration-150"
+          className="h-full bg-emerald-500 transition-[width] duration-150"
           style={{ width: `${scrollProgress}%` }}
         />
       </div>
 
-      {/* Floating Action Buttons */}
-      <div className="fixed bottom-6 right-6 z-40 flex flex-col space-y-3">
-        {/* Floating Emergency Blood Button */}
+      <div className="fixed bottom-5 right-5 z-40 flex flex-col space-y-3">
         <Link
           href="/members"
-          className="bg-rose-600 hover:bg-rose-700 text-white p-3.5 rounded-2xl shadow-2xl shadow-rose-600/50 transition-transform hover:scale-110 flex items-center gap-2 text-xs font-bold"
+          className="control flex items-center gap-2 border border-rose-500/30 bg-rose-600 px-3.5 py-3 text-xs font-semibold text-white hover:bg-rose-700"
           title="জরুরি রক্তদাতা খুঁজুন"
         >
-          <Droplet className="w-5 h-5 fill-current animate-pulse" />
+          <Droplet className="h-4 w-4 fill-current" />
           <span className="hidden sm:inline">জরুরি রক্তদাতা</span>
         </Link>
 
-        {/* Back to top button */}
         {showScrollTop && (
           <button
             onClick={scrollToTop}
-            className="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 p-3 rounded-2xl shadow-xl transition-all self-end"
+            className="control self-end border border-slate-700 bg-slate-900 p-3 text-slate-200 hover:bg-slate-800"
             aria-label="Scroll to top"
           >
             <ArrowUp className="w-4 h-4" />

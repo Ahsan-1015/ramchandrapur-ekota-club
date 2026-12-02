@@ -1,33 +1,67 @@
 'use client';
 
-import React from 'react';
-import { Quote, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { apiUrl } from '@/lib/api';
+
+interface PresidentMember {
+  fullNameBn?: string;
+  fullNameEn?: string;
+  photoUrl?: string;
+  occupation?: string;
+  userId?: {
+    role?: string;
+  };
+}
 
 export function PresidentMessage() {
+  const [president, setPresident] = useState<PresidentMember | null>(null);
+
+  useEffect(() => {
+    fetch(apiUrl('/members'))
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+          const found =
+            data.data.find((m: PresidentMember) => m.userId?.role === 'PRESIDENT') ||
+            data.data.find((m: PresidentMember) => m.userId?.role === 'SUPER_ADMIN') ||
+            data.data[0];
+          setPresident(found);
+        }
+      })
+      .catch((err) => console.error('Failed to load president info:', err));
+  }, []);
+
+  const displayName = president?.fullNameBn || president?.fullNameEn || 'ক্লাব সভাপতি';
+  const initialsSource = president?.fullNameEn || president?.fullNameBn || 'REC';
+  const initials = initialsSource
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('') || 'RE';
+  const roleLabel =
+    president?.userId?.role === 'SUPER_ADMIN'
+      ? 'প্রতিষ্ঠাতা ও অ্যাডমিন, রামচন্দ্রপুর একতা ক্লাব'
+      : 'সভাপতি, রামচন্দ্রপুর একতা ক্লাব';
+
   return (
-    <section className="py-20 px-6 max-w-6xl mx-auto w-full">
-      <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border border-slate-800 p-8 md:p-12 rounded-3xl space-y-6 shadow-2xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none">
-          <Quote className="w-64 h-64 text-emerald-400" />
+    <section className="site-wrap py-20">
+      <div className="grid border-y border-slate-800 py-10 md:grid-cols-[160px_1fr] md:gap-10">
+        <div className="mb-6 flex h-24 w-24 items-center justify-center overflow-hidden rounded-[12px] border border-slate-700 bg-slate-900 text-2xl font-medium text-emerald-400 md:mb-0 md:h-32 md:w-32">
+          {president?.photoUrl ? (
+            <img src={president.photoUrl} alt={displayName} className="h-full w-full object-cover" />
+          ) : (
+            initials
+          )}
         </div>
-
-        <div className="flex flex-col md:flex-row items-center gap-8">
-          <div className="w-28 h-28 md:w-36 md:h-36 rounded-3xl bg-emerald-500/20 border-2 border-emerald-500/30 flex items-center justify-center text-emerald-400 font-extrabold text-3xl shrink-0 shadow-xl">
-            RI
-          </div>
-
-          <div className="space-y-4 text-center md:text-left">
-            <span className="text-xs font-bold text-emerald-400 uppercase tracking-widest bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full inline-block">
-              সভাপতির বার্তা (President's Message)
-            </span>
-            <blockquote className="text-slate-200 text-sm sm:text-base leading-relaxed italic">
-              "রামচন্দ্রপুর একতা ক্লাব শুধু একটি সংগঠন নয়, এটি আমাদের গ্রামের প্রতিটি মানুষের আবেগ ও বিশ্বাসের প্রতীক। তরুণ সমাজকে সুস্থ ধারার ক্রীড়া ও সমাজসেবায় উদ্বুদ্ধ করতে এবং প্রতিটি আদান-প্রদান ১০০% ডিজিটাল ও স্বচ্ছ রাখতে আমরা প্রতিজ্ঞাবদ্ধ।"
-            </blockquote>
-
-            <div>
-              <h4 className="font-bold text-slate-100 text-base">মোঃ রফিকুল ইসলাম</h4>
-              <p className="text-xs text-emerald-400 font-medium">সভাপতি (President), রামচন্দ্রপুর একতা ক্লাব</p>
-            </div>
+        <div>
+          <p className="eyebrow">সভাপতির বক্তব্য</p>
+          <blockquote className="mt-4 max-w-3xl text-xl font-medium leading-9 tracking-tight text-slate-200 md:text-2xl">
+            রামচন্দ্রপুর একতা ক্লাব শুধু একটি সংগঠন নয়, এটি আমাদের গ্রামের প্রতিটি মানুষের আবেগ ও বিশ্বাসের প্রতীক। তরুণ সমাজকে সুস্থ ধারার ক্রীড়া ও সমাজসেবায় উদ্বুদ্ধ করতে এবং প্রতিটি আদান-প্রদান স্বচ্ছ রাখতে আমরা প্রতিজ্ঞাবদ্ধ।
+          </blockquote>
+          <div className="mt-6">
+            <h4 className="font-medium text-slate-100">{displayName}</h4>
+            <p className="mt-1 text-sm text-emerald-400">{roleLabel}</p>
           </div>
         </div>
       </div>

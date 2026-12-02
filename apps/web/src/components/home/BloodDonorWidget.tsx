@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Droplet, Search, Phone, MapPin, CheckCircle2, User, AlertCircle } from 'lucide-react';
 import { IMember, BloodGroup } from '@ramchandrapur/types';
+import { apiUrl } from '@/lib/api';
 
 export function BloodDonorWidget() {
   const [selectedGroup, setSelectedGroup] = useState<string>('O+');
@@ -18,7 +19,7 @@ export function BloodDonorWidget() {
   async function fetchDonors(group: string) {
     setLoading(true);
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/members?bloodGroup=${encodeURIComponent(group)}&isBloodDonor=true`);
+      const res = await fetch(apiUrl(`/members?bloodGroup=${encodeURIComponent(group)}&isBloodDonor=true`));
       const data = await res.json();
       if (data.success && Array.isArray(data.data)) {
         setDonors(data.data);

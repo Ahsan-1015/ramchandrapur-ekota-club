@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, PlusCircle, Pin, FileText, Download, Trash2, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { INotice, NoticeCategory } from '@ramchandrapur/types';
+import { apiUrl } from '@/lib/api';
 
 export default function NoticesDashboardPage() {
   const [notices, setNotices] = useState<INotice[]>([]);
@@ -32,7 +33,7 @@ export default function NoticesDashboardPage() {
   async function fetchNotices() {
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:5000/api/v1/notices');
+      const res = await fetch(apiUrl('/notices'));
       const data = await res.json();
       if (data.success) {
         setNotices(data.data);
@@ -47,7 +48,7 @@ export default function NoticesDashboardPage() {
   const handleCreateNotice = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch('http://localhost:5000/api/v1/notices', {
+      const res = await fetch(apiUrl('/notices'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
@@ -68,7 +69,7 @@ export default function NoticesDashboardPage() {
 
   const handleTogglePin = async (noticeId: string) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/notices/${noticeId}/pin`, {
+      const res = await fetch(apiUrl(`/notices/${noticeId}/pin`), {
         method: 'PATCH',
       });
       const data = await res.json();
@@ -84,7 +85,7 @@ export default function NoticesDashboardPage() {
   const handleDeleteNotice = async (noticeId: string) => {
     if (!confirm('আপনি কি সত্যিই এই নোটিশটি মুছে ফেলতে চান?')) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/notices/${noticeId}`, {
+      const res = await fetch(apiUrl(`/notices/${noticeId}`), {
         method: 'DELETE',
       });
       const data = await res.json();

@@ -16,5 +16,27 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
+      - key: JWT_EXPIRATION
+        value: "7d"
       - key: FRONTEND_URL
+        value: "https://ramchandrapur-ekota-club-web.vercel.app"
+      - key: CLIENT_URL
+        value: "https://ramchandrapur-ekota-club-web.vercel.app"
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: REDIS_HOST
+        sync: false
+      - key: REDIS_PORT
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
         sync: false
