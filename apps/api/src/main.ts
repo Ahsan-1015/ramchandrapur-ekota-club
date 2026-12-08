@@ -14,7 +14,7 @@ async function bootstrap() {
   
   const envOrigins = (process.env.CLIENT_URL || '')
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
   const devOrigins =
     process.env.NODE_ENV !== 'production'

@@ -23,11 +23,13 @@ export class AuthController {
   async login(@Body() input: LoginInput, @Res({ passthrough: true }) res: Response) {
     const result = await this.authService.login(input);
     
-    // Set HTTP-Only Cookie
+    const isProd = process.env.NODE_ENV === 'production';
+
+    // Set HTTP-Only Cookie (SameSite=None + Secure required for cross-site Vercel -> Render requests)
     res.cookie('access_token', result.accessToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
@@ -49,7 +51,12 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'User logout' })
   async logout(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie('access_token');
+    const isProd = process.env.NODE_ENV === 'production';
+    res.clearCookie('access_token', {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
+    });
     return { success: true, message: 'Logged out successfully' };
   }
 }

@@ -15,7 +15,7 @@ export class AppController {
       message: 'Ramchandrapur Ekota Club API Service is running',
       version: '1.0.0',
       redis: this.redisService.isAvailable() ? 'connected' : 'disconnected',
-      swaggerDocs: 'http://localhost:5000/api/docs',
+      swaggerDocs: '/api/docs',
       timestamp: new Date().toISOString(),
     };
   }
