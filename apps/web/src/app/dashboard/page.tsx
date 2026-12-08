@@ -19,7 +19,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { IEvent, INotice, IPoll } from '@ramchandrapur/types';
-import { apiUrl } from '@/lib/api';
+import { fetchApiJson } from '@/lib/api';
 
 export default function DashboardOverviewPage() {
   const { activeRole, userEmail } = useRbac();
@@ -34,39 +34,21 @@ export default function DashboardOverviewPage() {
     async function fetchData() {
       try {
         const emailToUse = userEmail || localStorage.getItem('user_email') || '';
-        const [sumRes, memRes, evtRes, notRes, pollRes, profRes] = await Promise.all([
-          fetch(apiUrl('/finance/summary')).catch(() => null),
-          fetch(apiUrl('/members')).catch(() => null),
-          fetch(apiUrl('/events')).catch(() => null),
-          fetch(apiUrl('/notices')).catch(() => null),
-          fetch(apiUrl('/voting')).catch(() => null),
-          emailToUse ? fetch(apiUrl(`/members/profile/me?email=${encodeURIComponent(emailToUse)}`)).catch(() => null) : Promise.resolve(null),
+        const [sumData, memData, evtData, notData, pollData, profData] = await Promise.all([
+          fetchApiJson('/finance/summary').catch(() => null),
+          fetchApiJson('/members').catch(() => null),
+          fetchApiJson('/events').catch(() => null),
+          fetchApiJson('/notices').catch(() => null),
+          fetchApiJson('/voting').catch(() => null),
+          emailToUse ? fetchApiJson(`/members/profile/me?email=${encodeURIComponent(emailToUse)}`).catch(() => null) : Promise.resolve(null),
         ]);
 
-        if (sumRes && sumRes.ok) {
-          const sumData = await sumRes.json();
-          if (sumData.success) setSummary(sumData.data);
-        }
-        if (memRes && memRes.ok) {
-          const memData = await memRes.json();
-          if (memData.success && Array.isArray(memData.data)) setMembersCount(memData.data.length);
-        }
-        if (evtRes && evtRes.ok) {
-          const evtData = await evtRes.json();
-          if (evtData.success && Array.isArray(evtData.data)) setEvents(evtData.data);
-        }
-        if (notRes && notRes.ok) {
-          const notData = await notRes.json();
-          if (notData.success && Array.isArray(notData.data)) setNotices(notData.data);
-        }
-        if (pollRes && pollRes.ok) {
-          const pollData = await pollRes.json();
-          if (pollData.success && Array.isArray(pollData.data)) setPolls(pollData.data);
-        }
-        if (profRes && profRes.ok) {
-          const profData = await profRes.json();
-          if (profData.success) setMyProfile(profData.data);
-        }
+        if (sumData?.success) setSummary(sumData.data);
+        if (memData?.success && Array.isArray(memData.data)) setMembersCount(memData.data.length);
+        if (evtData?.success && Array.isArray(evtData.data)) setEvents(evtData.data);
+        if (notData?.success && Array.isArray(notData.data)) setNotices(notData.data);
+        if (pollData?.success && Array.isArray(pollData.data)) setPolls(pollData.data);
+        if (profData?.success) setMyProfile(profData.data);
       } catch (err) {
         console.error('Failed to load dashboard overview data:', err);
       }

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { apiUrl } from '@/lib/api';
+import { fetchApiJson } from '@/lib/api';
 
 interface PresidentMember {
   fullNameBn?: string;
@@ -17,8 +17,7 @@ export function PresidentMessage() {
   const [president, setPresident] = useState<PresidentMember | null>(null);
 
   useEffect(() => {
-    fetch(apiUrl('/members'))
-      .then((res) => res.json())
+    fetchApiJson('/members')
       .then((data) => {
         if (data.success && Array.isArray(data.data) && data.data.length > 0) {
           const found =

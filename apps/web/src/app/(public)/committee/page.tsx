@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Users, ArrowLeft, Mail, Phone, Droplet } from 'lucide-react';
 import { IMember, Role } from '@ramchandrapur/types';
-import { apiUrl } from '@/lib/api';
+import { fetchApiJson } from '@/lib/api';
 
 const COMMITTEE_ROLES: Role[] = [
   'PRESIDENT',
@@ -35,8 +35,7 @@ export default function CommitteePage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(apiUrl('/members'))
-      .then((res) => res.json())
+    fetchApiJson('/members')
       .then((data) => {
         if (data.success && Array.isArray(data.data)) {
           const filtered = data.data

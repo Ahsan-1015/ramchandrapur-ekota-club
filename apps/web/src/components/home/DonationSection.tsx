@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Wallet, TrendingUp, TrendingDown, DollarSign, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { IFinanceTransaction } from '@ramchandrapur/types';
-import { apiUrl } from '@/lib/api';
+import { fetchApiJson } from '@/lib/api';
 
 export function DonationSection() {
   const [summary, setSummary] = useState<{ totalIncome: number; totalExpense: number; balance: number } | null>(null);
@@ -13,19 +13,13 @@ export function DonationSection() {
   useEffect(() => {
     async function loadFinance() {
       try {
-        const [sumRes, txnRes] = await Promise.all([
-          fetch(apiUrl('/finance/summary')).catch(() => null),
-          fetch(apiUrl('/finance/transactions')).catch(() => null),
+        const [sumData, txnData] = await Promise.all([
+          fetchApiJson('/finance/summary').catch(() => null),
+          fetchApiJson('/finance/transactions').catch(() => null),
         ]);
 
-        if (sumRes && sumRes.ok) {
-          const d = await sumRes.json();
-          if (d.success) setSummary(d.data);
-        }
-        if (txnRes && txnRes.ok) {
-          const d = await txnRes.json();
-          if (d.success && Array.isArray(d.data)) setRecentTxns(d.data.slice(0, 5));
-        }
+        if (sumData?.success) setSummary(sumData.data);
+        if (txnData?.success && Array.isArray(txnData.data)) setRecentTxns(txnData.data.slice(0, 5));
       } catch (err) {
         console.error('Failed to load finance section data', err);
       } finally {

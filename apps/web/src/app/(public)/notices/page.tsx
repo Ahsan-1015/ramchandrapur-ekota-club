@@ -4,15 +4,14 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Bell, Pin, ArrowLeft, Download, FileText } from 'lucide-react';
 import { INotice } from '@ramchandrapur/types';
-import { apiUrl } from '@/lib/api';
+import { fetchApiJson } from '@/lib/api';
 
 export default function PublicNoticesPage() {
   const [notices, setNotices] = useState<INotice[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(apiUrl('/notices'))
-      .then((res) => res.json())
+    fetchApiJson('/notices')
       .then((data) => {
         if (data.success && Array.isArray(data.data)) {
           setNotices(data.data);

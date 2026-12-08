@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Users, Droplet, Wallet, Calendar } from 'lucide-react';
-import { apiUrl } from '@/lib/api';
+import { fetchApiJson } from '@/lib/api';
 
 export function StatsSection() {
   const [stats, setStats] = useState({
@@ -16,11 +16,10 @@ export function StatsSection() {
   useEffect(() => {
     async function loadStats() {
       try {
-        const [memRes, donorRes, finRes, evtRes] = await Promise.all([
-          fetch(apiUrl('/members')).catch(() => null),
-          fetch(apiUrl('/members?isBloodDonor=true')).catch(() => null),
-          fetch(apiUrl('/finance/summary')).catch(() => null),
-          fetch(apiUrl('/events')).catch(() => null),
+        const [memData, finData, evtData] = await Promise.all([
+          fetchApiJson('/members').catch(() => null),
+          fetchApiJson('/finance/summary').catch(() => null),
+          fetchApiJson('/events').catch(() => null),
         ]);
 
         let membersCount = 0;
@@ -28,21 +27,15 @@ export function StatsSection() {
         let fundBalance = 0;
         let eventsCount = 0;
 
-        if (memRes && memRes.ok) {
-          const d = await memRes.json();
-          if (d.success && Array.isArray(d.data)) membersCount = d.data.length;
+        if (memData?.success && Array.isArray(memData.data)) {
+          membersCount = memData.data.length;
+          donorsCount = memData.data.filter((m: any) => m.isBloodDonor).length;
         }
-        if (donorRes && donorRes.ok) {
-          const d = await donorRes.json();
-          if (d.success && Array.isArray(d.data)) donorsCount = d.data.length;
+        if (finData?.success && finData.data) {
+          fundBalance = finData.data.balance || 0;
         }
-        if (finRes && finRes.ok) {
-          const d = await finRes.json();
-          if (d.success && d.data) fundBalance = d.data.balance || 0;
-        }
-        if (evtRes && evtRes.ok) {
-          const d = await evtRes.json();
-          if (d.success && Array.isArray(d.data)) eventsCount = d.data.length;
+        if (evtData?.success && Array.isArray(evtData.data)) {
+          eventsCount = evtData.data.length;
         }
 
         setStats({

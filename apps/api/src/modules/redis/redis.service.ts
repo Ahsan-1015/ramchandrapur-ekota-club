@@ -2,6 +2,13 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import Redis, { RedisOptions } from 'ioredis';
 
+interface MemoryCacheEntry {
+  serialized: string;
+  expiresAt: number;
+}
+
+const MAX_MEMORY_CACHE_ENTRIES = 500;
+
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
@@ -9,6 +16,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private ready = false;
   private hasLoggedDisconnect = false;
   private readonly inFlight = new Map<string, Promise<unknown>>();
+  private readonly memoryCache = new Map<string, MemoryCacheEntry>();
 
   constructor(private readonly configService: ConfigService) {}
 
@@ -19,7 +27,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
     // In production, skip connecting to localhost unless Redis is explicitly configured.
     if (nodeEnv === 'production' && !redisUrl && !redisHost) {
-      this.logger.warn('Redis is not configured; running with MongoDB direct reads.');
+      this.logger.warn('Redis is not configured; using in-memory L1 cache fallback.');
       return;
     }
 
@@ -68,7 +76,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       this.ready = false;
       if (!this.hasLoggedDisconnect) {
         this.hasLoggedDisconnect = true;
-        this.logger.warn(`Redis unavailable (${err.message}); falling back to MongoDB.`);
+        this.logger.warn(`Redis unavailable (${err.message}); using in-memory L1 cache fallback.`);
       }
     });
 
@@ -78,12 +86,13 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       this.ready = false;
       if (!this.hasLoggedDisconnect) {
         this.hasLoggedDisconnect = true;
-        this.logger.warn(`Initial Redis connection failed (${err?.message}); falling back to MongoDB.`);
+        this.logger.warn(`Initial Redis connection failed (${err?.message}); using in-memory L1 cache fallback.`);
       }
     }
   }
 
   async onModuleDestroy() {
+    this.memoryCache.clear();
     if (this.client) {
       try {
         await this.client.quit();
@@ -97,22 +106,53 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return Boolean(this.client && this.ready && this.client.status === 'ready');
   }
 
-  async getJson<T>(key: string): Promise<T | null> {
-    if (!this.isAvailable() || !this.client) return null;
-    try {
-      const raw = await this.client.get(key);
-      if (!raw) return null;
-      return JSON.parse(raw) as T;
-    } catch (err: any) {
-      this.logger.debug(`Redis get failed for "${key}": ${err?.message}`);
+  private getMemory<T>(key: string): T | null {
+    const entry = this.memoryCache.get(key);
+    if (!entry) return null;
+    if (Date.now() > entry.expiresAt) {
+      this.memoryCache.delete(key);
       return null;
     }
+    return JSON.parse(entry.serialized) as T;
+  }
+
+  private setMemory(key: string, serialized: string, ttlSeconds: number) {
+    if (this.memoryCache.size >= MAX_MEMORY_CACHE_ENTRIES && !this.memoryCache.has(key)) {
+      const oldestKey = this.memoryCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.memoryCache.delete(oldestKey);
+      }
+    }
+    this.memoryCache.set(key, {
+      serialized,
+      expiresAt: Date.now() + ttlSeconds * 1000,
+    });
+  }
+
+  async getJson<T>(key: string): Promise<T | null> {
+    if (this.isAvailable() && this.client) {
+      try {
+        const raw = await this.client.get(key);
+        if (raw) {
+          this.setMemory(key, raw, 30);
+          return JSON.parse(raw) as T;
+        }
+      } catch (err: any) {
+        this.logger.debug(`Redis get failed for "${key}": ${err?.message}`);
+      }
+    }
+
+    return this.getMemory<T>(key);
   }
 
   async setJson(key: string, value: unknown, ttlSeconds: number): Promise<void> {
-    if (!this.isAvailable() || !this.client || value === undefined || value === null) return;
+    if (value === undefined || value === null) return;
+    const payload = JSON.stringify(value);
+    // Keep a bounded L1 copy so even without external Redis, repeated reads skip MongoDB.
+    this.setMemory(key, payload, this.isAvailable() ? Math.min(ttlSeconds, 30) : ttlSeconds);
+
+    if (!this.isAvailable() || !this.client) return;
     try {
-      const payload = JSON.stringify(value);
       await this.client.set(key, payload, 'EX', ttlSeconds);
     } catch (err: any) {
       this.logger.debug(`Redis set failed for "${key}": ${err?.message}`);
@@ -120,6 +160,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   async del(...keys: string[]): Promise<void> {
+    for (const key of keys) {
+      this.memoryCache.delete(key);
+    }
+
     if (!this.isAvailable() || !this.client || keys.length === 0) return;
     try {
       await this.client.del(...keys);
@@ -132,6 +176,12 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
    * Non-blocking prefix invalidation using SCAN instead of KEYS.
    */
   async delByPrefix(prefix: string): Promise<void> {
+    for (const key of Array.from(this.memoryCache.keys())) {
+      if (key.startsWith(prefix)) {
+        this.memoryCache.delete(key);
+      }
+    }
+
     if (!this.isAvailable() || !this.client) return;
     try {
       let cursor = '0';

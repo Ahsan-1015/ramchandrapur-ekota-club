@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Droplet, HeartHandshake, QrCode, ShieldCheck } from 'lucide-react';
-import { apiUrl } from '@/lib/api';
+import { apiUrl, fetchApiJson } from '@/lib/api';
 
 export function HeroSection() {
   const [heroProfile, setHeroProfile] = useState<any>(null);
@@ -23,16 +23,13 @@ export function HeroSection() {
           }
         }
 
-        const listRes = await fetch(apiUrl('/members'));
-        if (listRes.ok) {
-          const listData = await listRes.json();
-          if (listData.success && Array.isArray(listData.data) && listData.data.length > 0) {
-            const featured =
-              listData.data.find((m: any) => m.userId?.role === 'PRESIDENT') ||
-              listData.data.find((m: any) => m.userId?.role === 'SUPER_ADMIN') ||
-              listData.data[0];
-            setHeroProfile(featured);
-          }
+        const listData = await fetchApiJson('/members');
+        if (listData?.success && Array.isArray(listData.data) && listData.data.length > 0) {
+          const featured =
+            listData.data.find((m: any) => m.userId?.role === 'PRESIDENT') ||
+            listData.data.find((m: any) => m.userId?.role === 'SUPER_ADMIN') ||
+            listData.data[0];
+          setHeroProfile(featured);
         }
       } catch (err) {
         console.error('Failed to load hero member record:', err);
