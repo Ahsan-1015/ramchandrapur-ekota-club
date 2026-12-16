@@ -27,8 +27,9 @@
   - `/committee` — Live Executive Committee directory filtered and ordered by leadership roles (`PRESIDENT`, `SECRETARY`, `TREASURER`, `COMMITTEE_MEMBER`, `SUPER_ADMIN`)
   - `/members` — Full blood donor & active member directory with blood-group filtering
   - `/events` — Upcoming & ongoing events schedule with attendance counts
-  - `/notices` — Pinned and archived official notices with attachment links
+  - `/notices` — Pinned and archived official notices with validated attachment links
   - `/contact` — Club contact details and inquiry form
+  - `/privacy` & `/terms` — Privacy Policy and Terms of Use pages
 
 ### 🔐 2. Authentication & Member Registration
 - `/register` — Full membership application form (`PENDING` approval queue with sequential `REC-YYYY-XXXX` membership ID generation).
@@ -51,12 +52,15 @@ Dynamic navigation and permissions powered by `RbacContext` across **7 roles** (
   - Single-flight request coalescing prevents duplicate concurrent MongoDB queries on cold cache misses.
   - Non-blocking `SCAN` + `UNLINK` prefix invalidation clears affected cache namespaces (`rec:members:*`, `rec:finance:*`, `rec:events:*`, `rec:notices:*`, `rec:voting:*`) automatically on writes.
   - **Bounded L1 In-Memory Fallback**: If external Redis is disconnected or unconfigured, requests seamlessly fall back to an in-memory TTL cache (and MongoDB on miss) instead of failing or hanging.
-- **Query & Network Optimizations**:
+- **Query, Caching & Network Optimizations**:
   - Eliminated N+1 member-sync queries in `MembersService.findAll()` using `distinct('userId')` + `.lean()` queries, and deduplicated/filtered active member records.
-  - Enabled HTTP gzip `compression` and `helmet` in NestJS.
-  - Frontend `fetchApiJson` client micro-cache & request deduplication (`apps/web/src/lib/api.ts`) shares identical `GET` requests across widgets on page load.
-- **Health & API Docs**:
-  - `GET /api/v1` returns service status, `redis` connection state, and active `cacheMode` (`redis+memory` or `memory-fallback`).
+  - Tuned MongoDB Atlas connection pool & timeouts (`serverSelectionTimeoutMS`, `connectTimeoutMS`, `maxPoolSize`) and enabled HTTP gzip `compression` + `helmet` in NestJS.
+  - Frontend `fetchApiJson` (`apps/web/src/lib/api.ts`) deduplicates concurrent `GET` requests, retries transient cold-start failures (`502/503/504` / network timeouts), caches in memory + `sessionStorage`, and falls back to `localStorage` snapshots (`getCachedApiSnapshot`).
+  - `BloodDonorWidget` reuses the shared `/members` payload for instant client-side blood-group filtering.
+  - Added Next.js security headers, `robots.ts`, and optional same-origin `/api/v1/:path*` proxy rewrite (`apps/web/next.config.mjs`).
+- **Health, Keep-Warm & API Docs**:
+  - `GET /` returns `200 OK` service status and `GET /api/v1` returns detailed health, `redis` connection state, and active `cacheMode` (`redis+memory` or `memory-fallback`).
+  - `.github/workflows/keep-api-warm.yml` periodically pings `/api/v1` every 10 minutes to reduce Render free-tier cold starts.
   - Swagger OpenAPI docs available at `/api/docs`.
 
 ---
@@ -83,13 +87,17 @@ ramchandrapur-ekota-club/
 │   │   │   ├── app.module.ts
 │   │   │   └── main.ts              # CORS, Compression, Helmet, ValidationPipe, Swagger
 │   └── web/                         # Next.js 14 App Router Frontend
+│       ├── next.config.mjs          # Security headers & /api/v1 proxy rewrite
 │       └── src/
 │           ├── app/
-│           │   ├── (public)/        # Home, About, Committee, Members, Events, Notices, Contact
+│           │   ├── (public)/        # Home, About, Committee, Members, Events, Notices, Contact, Privacy, Terms
 │           │   ├── (auth)/          # Login, Register, Forgot Password
-│           │   └── dashboard/       # RBAC Layout, Overview, Members, Finance, Events, Notices, Voting, Settings
+│           │   ├── dashboard/       # RBAC Layout, Overview, Members, Finance, Events, Notices, Voting, Settings
+│           │   └── robots.ts        # Crawler directives
 │           ├── components/home/     # Modular Home Page Sections
-│           └── lib/                 # API Base URL & Deduplication (api.ts), RBAC Context (rbac.tsx)
+│           └── lib/                 # API Base URL, Retry & Snapshot Cache (api.ts), RBAC Context (rbac.tsx)
+├── .github/workflows/
+│   └── keep-api-warm.yml            # Scheduled Render API warm-up ping
 ├── packages/
 │   ├── types/                       # Shared TypeScript Interfaces & Enums
 │   └── validation/                  # Shared Zod Validation Schemas
@@ -169,9 +177,10 @@ Open locally:
 ## 🚀 Production Deployment (Vercel + Render)
 
 - **Frontend (Vercel)**:
-  - Set `NEXT_PUBLIC_API_URL=https://ramchandrapur-ekota-club.onrender.com/api/v1` in Vercel Environment Variables (and `apps/web/src/lib/api.ts` also guards against `localhost` fallback on non-local hosts).
+  - Set `NEXT_PUBLIC_API_URL=https://ramchandrapur-ekota-club.onrender.com/api/v1` and `API_PROXY_TARGET=https://ramchandrapur-ekota-club.onrender.com` in Vercel Environment Variables (and `apps/web/src/lib/api.ts` guards against `localhost` fallback on non-local hosts). Once Render is kept warm reliably, `NEXT_PUBLIC_API_URL` can also be set to `/api/v1` for same-origin requests via `next.config.mjs`.
 - **Backend (Render via `render.yaml`)**:
   - Set `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL=https://ramchandrapur-ekota-club-web.vercel.app`, and optionally `REDIS_URL` (e.g., Upstash Redis or Render Key Value) in Render Environment Variables.
+  - `render.yaml` configures `healthCheckPath: /api/v1`, and `.github/workflows/keep-api-warm.yml` (optionally paired with UptimeRobot) helps keep the service warm.
 
 ---
 
