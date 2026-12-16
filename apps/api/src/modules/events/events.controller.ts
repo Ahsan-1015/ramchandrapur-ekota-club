@@ -48,10 +48,17 @@ export class EventsController {
   }
 
   @Post(':id/attend')
-  @ApiOperation({ summary: 'Record QR attendance check-in' })
-  async recordAttendance(@Param('id') id: string) {
-    const data = await this.eventsService.recordAttendance(id);
-    return { success: true, message: 'Attendance check-in recorded successfully', data };
+  @ApiOperation({ summary: 'Record QR attendance check-in (supports scanned membershipId)' })
+  async recordAttendance(
+    @Param('id') id: string,
+    @Body() body?: { membershipId?: string; qrData?: string },
+  ) {
+    const rawCode = body?.membershipId || body?.qrData;
+    const { event, attendee } = await this.eventsService.recordAttendance(id, rawCode);
+    const message = attendee
+      ? `${attendee.fullNameBn || attendee.fullNameEn || attendee.membershipId} (${attendee.membershipId}) সফলভাবে চেক-ইন সম্পন্ন হয়েছে!`
+      : 'Attendance check-in recorded successfully';
+    return { success: true, message, data: event, attendee };
   }
 
   @Delete(':id')

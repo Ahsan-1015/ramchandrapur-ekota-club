@@ -110,6 +110,15 @@ export interface IApiResponse<T = any> {
 
 export type EventStatus = 'UPCOMING' | 'ONGOING' | 'COMPLETED' | 'CANCELLED';
 
+export interface IEventAttendee {
+  memberId?: string;
+  membershipId: string;
+  fullNameBn?: string;
+  fullNameEn?: string;
+  bloodGroup?: string;
+  checkedInAt: string;
+}
+
 export interface IEvent {
   _id?: string;
   id?: string;
@@ -121,6 +130,7 @@ export interface IEvent {
   status: EventStatus;
   budget: number | string;
   attendeesCount?: number;
+  attendees?: IEventAttendee[];
   qrCodeToken?: string;
   createdById?: string;
   createdAt?: string;

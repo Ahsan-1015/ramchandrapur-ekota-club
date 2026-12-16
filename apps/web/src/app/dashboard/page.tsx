@@ -16,8 +16,11 @@ import {
   FileText,
   User,
   Vote,
-  ArrowRight
+  ArrowRight,
+  Download
 } from 'lucide-react';
+import QRCode from 'qrcode';
+import { QrCodeImage } from '@/components/QrCodeImage';
 import { IEvent, INotice, IPoll } from '@ramchandrapur/types';
 import { fetchApiJson } from '@/lib/api';
 
@@ -245,13 +248,65 @@ export default function DashboardOverviewPage() {
             </div>
           </div>
 
-          <div className="bg-slate-950 border border-slate-800/80 rounded-2xl p-4 flex items-center justify-between">
-            <div className="space-y-1">
+          <div className="bg-slate-950 border border-slate-800/80 rounded-2xl p-4 flex items-center justify-between gap-4">
+            <div className="space-y-1.5">
               <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-semibold">QR Attendance Token</span>
               <span className="text-xs text-slate-300 font-mono block">{membershipId}</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const qrDataUrl = await QRCode.toDataURL(membershipId, { width: 320, margin: 2 });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 640;
+                    canvas.height = 360;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return;
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.fillStyle = '#10b981';
+                    ctx.fillRect(0, 0, canvas.width, 10);
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.font = 'bold 24px sans-serif';
+                    ctx.fillText('Ramchandrapur Ekota Club', 32, 56);
+                    ctx.fillStyle = '#34d399';
+                    ctx.font = '14px monospace';
+                    ctx.fillText('OFFICIAL DIGITAL MEMBER ID', 32, 82);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 26px sans-serif';
+                    ctx.fillText(userName, 32, 155);
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '16px monospace';
+                    ctx.fillText(`ID: ${membershipId}`, 32, 195);
+                    ctx.fillStyle = '#fb7185';
+                    ctx.font = 'bold 16px sans-serif';
+                    ctx.fillText(`Blood Group: ${bloodGroup}`, 32, 228);
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = '13px sans-serif';
+                    ctx.fillText('Chatmohar, Pabna, Bangladesh', 32, 320);
+
+                    const img = new Image();
+                    img.onload = () => {
+                      ctx.fillStyle = '#ffffff';
+                      ctx.fillRect(420, 90, 184, 184);
+                      ctx.drawImage(img, 430, 100, 164, 164);
+                      const link = document.createElement('a');
+                      link.download = `${membershipId}-id-card.png`;
+                      link.href = canvas.toDataURL('image/png');
+                      link.click();
+                    };
+                    img.src = qrDataUrl;
+                  } catch (err) {
+                    console.error('Failed to download ID card', err);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 pt-1"
+              >
+                <Download className="w-3.5 h-3.5" /> ডিজিটাল আইডি কার্ড ডাউনলোড
+              </button>
             </div>
-            <div className="w-12 h-12 bg-white rounded-lg p-1.5 flex items-center justify-center">
-              <QrCode className="w-full h-full text-slate-950" />
+            <div className="w-20 h-20 bg-white rounded-xl p-1.5 flex items-center justify-center shrink-0">
+              <QrCodeImage value={membershipId} size={72} className="w-full h-full" />
             </div>
           </div>
         </div>

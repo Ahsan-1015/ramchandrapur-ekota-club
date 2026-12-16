@@ -1,18 +1,27 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Event, EventDocument } from './schemas/event.schema';
-import { EventStatus } from '@ramchandrapur/types';
+import { Member, MemberDocument } from '../members/schemas/member.schema';
+import { EventStatus, IEventAttendee } from '@ramchandrapur/types';
 import { RedisService } from '../redis/redis.service';
 
 const EVENTS_CACHE_PREFIX = 'rec:events:';
 const EVENTS_CACHE_TTL_SEC = 300;
+
+function extractMembershipId(rawCode: string): string {
+  const trimmed = rawCode.trim();
+  const match = trimmed.match(/REC-\d{4}-\d+/i);
+  return (match ? match[0] : trimmed).toUpperCase();
+}
 
 @Injectable()
 export class EventsService {
   constructor(
     @InjectModel(Event.name)
     private readonly eventModel: Model<EventDocument>,
+    @InjectModel(Member.name)
+    private readonly memberModel: Model<MemberDocument>,
     private readonly redisService: RedisService,
   ) {}
 
@@ -72,12 +81,49 @@ export class EventsService {
     return result;
   }
 
-  async recordAttendance(id: string) {
+  async recordAttendance(
+    id: string,
+    rawMembershipCode?: string,
+  ): Promise<{ event: EventDocument; attendee: IEventAttendee | null }> {
     const event = await this.eventModel.findById(id).exec();
-    if (!event) throw new NotFoundException('Event not found');
-    event.attendeesCount = (event.attendeesCount || 0) + 1;
+    if (!event) throw new NotFoundException('ইভেন্ট খুঁজে পাওয়া যায়নি');
+
+    const cleanedCode = rawMembershipCode?.trim();
+    if (!cleanedCode) {
+      event.attendeesCount = (event.attendeesCount || 0) + 1;
+      const saved = await event.save();
+      await this.redisService.delByPrefix(EVENTS_CACHE_PREFIX);
+      return { event: saved, attendee: null };
+    }
+
+    const membershipId = extractMembershipId(cleanedCode);
+    const member = await this.memberModel.findOne({ membershipId }).lean().exec();
+    if (!member) {
+      throw new NotFoundException(`সদস্য আইডি (${membershipId}) খুঁজে পাওয়া যায়নি`);
+    }
+
+    const existingList = Array.isArray(event.attendees) ? event.attendees : [];
+    const alreadyCheckedIn = existingList.some(
+      (a) => a.membershipId?.toUpperCase() === member.membershipId.toUpperCase(),
+    );
+    if (alreadyCheckedIn) {
+      const displayName = member.fullNameBn || member.fullNameEn || member.membershipId;
+      throw new ConflictException(`${displayName} (${member.membershipId}) ইতিমধ্যেই এই ইভেন্টে চেক-ইন করেছেন!`);
+    }
+
+    const attendee: IEventAttendee = {
+      memberId: member._id?.toString(),
+      membershipId: member.membershipId,
+      fullNameBn: member.fullNameBn,
+      fullNameEn: member.fullNameEn,
+      bloodGroup: member.bloodGroup,
+      checkedInAt: new Date().toISOString(),
+    };
+
+    event.attendees = [attendee, ...existingList];
+    event.attendeesCount = Math.max((event.attendeesCount || 0) + 1, event.attendees.length);
     const saved = await event.save();
     await this.redisService.delByPrefix(EVENTS_CACHE_PREFIX);
-    return saved;
+    return { event: saved, attendee };
   }
 }

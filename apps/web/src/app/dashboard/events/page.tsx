@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Calendar, PlusCircle, MapPin, Clock, QrCode, Users, Trash2, CheckCircle2, AlertCircle, X, ShieldCheck } from 'lucide-react';
+import { Calendar, PlusCircle, MapPin, Clock, QrCode, Users, Trash2, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { IEvent, EventStatus } from '@ramchandrapur/types';
 import { apiUrl } from '@/lib/api';
+import { QrAttendanceModal } from '@/components/events/QrAttendanceModal';
 
 export default function EventsDashboardPage() {
   const [events, setEvents] = useState<IEvent[]>([]);
@@ -102,24 +103,6 @@ export default function EventsDashboardPage() {
       }
     } catch (err) {
       showToast('error', 'ইভেন্ট মোছা সম্ভব হয়নি');
-    }
-  };
-
-  const handleRecordAttendance = async (eventId: string) => {
-    try {
-      const res = await fetch(apiUrl(`/events/${eventId}/attend`), {
-        method: 'POST',
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        showToast('success', 'QR উপস্থিতি সফলভাবে সম্পন্ন হয়েছে!');
-        fetchEvents();
-        if (showQrModal && (showQrModal._id === eventId || showQrModal.id === eventId)) {
-          setShowQrModal({ ...showQrModal, attendeesCount: (showQrModal.attendeesCount || 0) + 1 });
-        }
-      }
-    } catch (err) {
-      showToast('error', 'উপস্থিতি এনট্রি রেকর্ড ব্যর্থ');
     }
   };
 
@@ -357,38 +340,18 @@ export default function EventsDashboardPage() {
 
       {/* QR Attendance Scanner Modal */}
       {showQrModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-md rounded-3xl p-6 space-y-6 shadow-2xl relative text-center">
-            <div className="flex justify-between items-center border-b border-slate-800 pb-3">
-              <h3 className="font-bold text-slate-100 text-sm flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-emerald-400" /> QR উপস্থিতি ডিজিটাল স্ক্যানার
-              </h3>
-              <button onClick={() => setShowQrModal(null)} className="text-slate-400 hover:text-slate-100">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <h4 className="font-bold text-slate-200 text-base">{showQrModal.title}</h4>
-              <div className="w-40 h-40 bg-white rounded-2xl mx-auto p-3 flex items-center justify-center shadow-lg border border-slate-700">
-                <QrCode className="w-full h-full text-slate-950" />
-              </div>
-              <p className="text-xs text-slate-400 font-mono">Token: {showQrModal.qrCodeToken || 'EVT-REC-2026'}</p>
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs text-slate-300">
-                বর্তমান মোট উপস্থিতি: <span className="text-emerald-400 font-bold">{showQrModal.attendeesCount || 0}</span> জন
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <button
-                onClick={() => handleRecordAttendance((showQrModal._id || showQrModal.id)!)}
-                className="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 rounded-xl shadow-lg shadow-emerald-500/20 text-xs transition-all flex items-center justify-center gap-2"
-              >
-                <ShieldCheck className="w-4 h-4" /> দ্রুত উপস্থিতি চেক-ইন রেকর্ড করুন
-              </button>
-            </div>
-          </div>
-        </div>
+        <QrAttendanceModal
+          event={showQrModal}
+          onClose={() => setShowQrModal(null)}
+          onUpdated={(updatedEvent) => {
+            setShowQrModal(updatedEvent);
+            setEvents((prev) =>
+              prev.map((ev) =>
+                (ev._id || ev.id) === (updatedEvent._id || updatedEvent.id) ? updatedEvent : ev,
+              ),
+            );
+          }}
+        />
       )}
     </div>
   );
