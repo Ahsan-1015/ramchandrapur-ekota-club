@@ -4,13 +4,19 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Bell, Pin, ArrowRight, Download, FileText } from 'lucide-react';
 import { INotice } from '@ramchandrapur/types';
-import { fetchApiJson, isSafeExternalUrl } from '@/lib/api';
+import { fetchApiJson, getCachedApiSnapshot, isSafeExternalUrl } from '@/lib/api';
 
 export function NoticeBoardSection() {
   const [notices, setNotices] = useState<INotice[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const cached = getCachedApiSnapshot('/notices');
+    if (cached?.success && Array.isArray(cached.data)) {
+      setNotices(cached.data);
+      setLoading(false);
+    }
+
     fetchApiJson('/notices')
       .then((data) => {
         if (data.success && Array.isArray(data.data)) {

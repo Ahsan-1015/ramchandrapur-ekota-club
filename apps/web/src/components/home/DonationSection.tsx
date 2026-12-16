@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Wallet, TrendingUp, TrendingDown, DollarSign, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { IFinanceTransaction } from '@ramchandrapur/types';
-import { fetchApiJson } from '@/lib/api';
+import { fetchApiJson, getCachedApiSnapshot } from '@/lib/api';
 
 export function DonationSection() {
   const [summary, setSummary] = useState<{ totalIncome: number; totalExpense: number; balance: number } | null>(null);
@@ -11,6 +11,12 @@ export function DonationSection() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const cachedSum = getCachedApiSnapshot('/finance/summary');
+    const cachedTxn = getCachedApiSnapshot('/finance/transactions');
+    if (cachedSum?.success) setSummary(cachedSum.data);
+    if (cachedTxn?.success && Array.isArray(cachedTxn.data)) setRecentTxns(cachedTxn.data.slice(0, 5));
+    if (cachedSum?.success || cachedTxn?.success) setLoading(false);
+
     async function loadFinance() {
       try {
         const [sumData, txnData] = await Promise.all([

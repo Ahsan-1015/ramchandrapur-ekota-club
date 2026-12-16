@@ -23,6 +23,10 @@ import { VotingModule } from './modules/voting/voting.module';
         uri:
           configService.get<string>('MONGODB_URI') ||
           'mongodb://localhost:27017/ramchandrapur_ekota_club',
+        serverSelectionTimeoutMS: 5000,
+        connectTimeoutMS: 5000,
+        socketTimeoutMS: 15000,
+        maxPoolSize: 10,
       }),
       inject: [ConfigService],
     }),

@@ -44,47 +44,89 @@ interface ClientCacheEntry {
 const clientCache = new Map<string, ClientCacheEntry>();
 const inFlightGets = new Map<string, Promise<any>>();
 const SESSION_CACHE_PREFIX = 'rec_api_cache:';
+const SNAPSHOT_CACHE_PREFIX = 'rec_api_snapshot:';
+const SNAPSHOT_TTL_MS = 24 * 60 * 60 * 1000;
+const REQUEST_TIMEOUT_MS = 45000;
+const RETRY_STATUSES = new Set([502, 503, 504]);
 
-function readSessionCache<T>(url: string): T | null {
+function readStorageCache<T>(storage: 'sessionStorage' | 'localStorage', key: string): T | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.sessionStorage.getItem(`${SESSION_CACHE_PREFIX}${url}`);
+    const raw = window[storage].getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ClientCacheEntry;
     if (Date.now() < parsed.expiresAt) {
       return parsed.data as T;
     }
-    window.sessionStorage.removeItem(`${SESSION_CACHE_PREFIX}${url}`);
+    window[storage].removeItem(key);
   } catch {
     // Ignore storage access or JSON errors
   }
   return null;
 }
 
-function writeSessionCache(url: string, data: unknown, ttlMs: number) {
+function writeStorageCache(
+  storage: 'sessionStorage' | 'localStorage',
+  key: string,
+  data: unknown,
+  ttlMs: number,
+) {
   if (typeof window === 'undefined') return;
   try {
-    window.sessionStorage.setItem(
-      `${SESSION_CACHE_PREFIX}${url}`,
-      JSON.stringify({ data, expiresAt: Date.now() + ttlMs }),
-    );
+    window[storage].setItem(key, JSON.stringify({ data, expiresAt: Date.now() + ttlMs }));
   } catch {
     // Ignore quota or storage errors
   }
 }
 
+export function getCachedApiSnapshot<T = any>(path: string): T | null {
+  const url = apiUrl(path);
+  const mem = clientCache.get(url);
+  if (mem) return mem.data as T;
+  return (
+    readStorageCache<T>('sessionStorage', `${SESSION_CACHE_PREFIX}${url}`) ??
+    readStorageCache<T>('localStorage', `${SNAPSHOT_CACHE_PREFIX}${url}`)
+  );
+}
+
+async function fetchJsonWithRetry<T>(url: string, retries = 2): Promise<{ ok: boolean; data: T }> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+      if (RETRY_STATUSES.has(res.status) && attempt < retries) {
+        await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+        continue;
+      }
+      const data = (await res.json()) as T;
+      return { ok: res.ok, data };
+    } catch (err) {
+      clearTimeout(timer);
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+        continue;
+      }
+    }
+  }
+  throw lastError;
+}
+
 /**
- * Deduplicates concurrent GET requests for the same endpoint and caches responses
- * briefly in-memory and sessionStorage so navigation and sibling widgets share round-trips.
+ * Deduplicates concurrent GET requests, retries transient cold-start failures,
+ * caches responses in memory + sessionStorage, and falls back to last-known-good snapshots.
  */
-export async function fetchApiJson<T = any>(path: string, ttlMs = 30000): Promise<T> {
+export async function fetchApiJson<T = any>(path: string, ttlMs = 60000): Promise<T> {
   const url = apiUrl(path);
   const cached = clientCache.get(url);
   if (cached && Date.now() < cached.expiresAt) {
     return cached.data as T;
   }
 
-  const sessionCached = readSessionCache<T>(url);
+  const sessionCached = readStorageCache<T>('sessionStorage', `${SESSION_CACHE_PREFIX}${url}`);
   if (sessionCached !== null) {
     clientCache.set(url, { data: sessionCached, expiresAt: Date.now() + ttlMs });
     return sessionCached;
@@ -97,13 +139,19 @@ export async function fetchApiJson<T = any>(path: string, ttlMs = 30000): Promis
 
   const request = (async () => {
     try {
-      const res = await fetch(url);
-      const data = await res.json();
-      if (res.ok) {
+      const { ok, data } = await fetchJsonWithRetry<T>(url);
+      if (ok) {
         clientCache.set(url, { data, expiresAt: Date.now() + ttlMs });
-        writeSessionCache(url, data, ttlMs);
+        writeStorageCache('sessionStorage', `${SESSION_CACHE_PREFIX}${url}`, data, ttlMs);
+        writeStorageCache('localStorage', `${SNAPSHOT_CACHE_PREFIX}${url}`, data, SNAPSHOT_TTL_MS);
       }
-      return data as T;
+      return data;
+    } catch (err) {
+      const snapshot = readStorageCache<T>('localStorage', `${SNAPSHOT_CACHE_PREFIX}${url}`);
+      if (snapshot !== null) {
+        return snapshot;
+      }
+      throw err;
     } finally {
       inFlightGets.delete(url);
     }

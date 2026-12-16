@@ -59,6 +59,18 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document);
 
+  // Respond 200 OK on root '/' so Render root URL and uptime checks succeed
+  const httpAdapter = app.getHttpAdapter();
+  httpAdapter.get('/', (_req: any, res: any) => {
+    res.status(200).json({
+      status: 'online',
+      service: 'Ramchandrapur Ekota Club API',
+      apiBase: '/api/v1',
+      docs: '/api/docs',
+      timestamp: new Date().toISOString(),
+    });
+  });
+
   const port = process.env.PORT || 5000;
   await app.listen(port);
   console.log(`🚀 Ramchandrapur Ekota Club API running on http://localhost:${port}/api/v1`);

@@ -4,13 +4,19 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Calendar, MapPin, Clock, ArrowRight, QrCode } from 'lucide-react';
 import { IEvent } from '@ramchandrapur/types';
-import { fetchApiJson } from '@/lib/api';
+import { fetchApiJson, getCachedApiSnapshot } from '@/lib/api';
 
 export function UpcomingEventsSection() {
   const [events, setEvents] = useState<IEvent[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const cached = getCachedApiSnapshot('/events');
+    if (cached?.success && Array.isArray(cached.data)) {
+      setEvents(cached.data);
+      setLoading(false);
+    }
+
     fetchApiJson('/events')
       .then((data) => {
         if (data.success && Array.isArray(data.data)) {

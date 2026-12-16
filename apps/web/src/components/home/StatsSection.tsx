@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Users, Droplet, Wallet, Calendar } from 'lucide-react';
-import { fetchApiJson } from '@/lib/api';
+import { fetchApiJson, getCachedApiSnapshot } from '@/lib/api';
 
 export function StatsSection() {
   const [stats, setStats] = useState({
@@ -14,6 +14,21 @@ export function StatsSection() {
   });
 
   useEffect(() => {
+    const cachedMem = getCachedApiSnapshot('/members');
+    const cachedFin = getCachedApiSnapshot('/finance/summary');
+    const cachedEvt = getCachedApiSnapshot('/events');
+    if (cachedMem?.success || cachedFin?.success || cachedEvt?.success) {
+      setStats({
+        membersCount: Array.isArray(cachedMem?.data) ? cachedMem.data.length : 0,
+        donorsCount: Array.isArray(cachedMem?.data)
+          ? cachedMem.data.filter((m: any) => m.isBloodDonor).length
+          : 0,
+        fundBalance: cachedFin?.data?.balance || 0,
+        eventsCount: Array.isArray(cachedEvt?.data) ? cachedEvt.data.length : 0,
+        loading: false,
+      });
+    }
+
     async function loadStats() {
       try {
         const [memData, finData, evtData] = await Promise.all([

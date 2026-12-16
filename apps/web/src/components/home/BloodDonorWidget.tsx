@@ -3,35 +3,35 @@
 import React, { useState, useEffect } from 'react';
 import { Droplet, Search, Phone, MapPin, CheckCircle2, User, AlertCircle } from 'lucide-react';
 import { IMember, BloodGroup } from '@ramchandrapur/types';
-import { fetchApiJson } from '@/lib/api';
+import { fetchApiJson, getCachedApiSnapshot } from '@/lib/api';
 
 export function BloodDonorWidget() {
   const [selectedGroup, setSelectedGroup] = useState<string>('O+');
-  const [donors, setDonors] = useState<IMember[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [allMembers, setAllMembers] = useState<IMember[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const bloodGroups: BloodGroup[] = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'];
 
   useEffect(() => {
-    fetchDonors(selectedGroup);
-  }, [selectedGroup]);
-
-  async function fetchDonors(group: string) {
-    setLoading(true);
-    try {
-      const data = await fetchApiJson(`/members?bloodGroup=${encodeURIComponent(group)}&isBloodDonor=true`);
-      if (data.success && Array.isArray(data.data)) {
-        setDonors(data.data);
-      } else {
-        setDonors([]);
-      }
-    } catch (err) {
-      console.error('Blood donors search error', err);
-      setDonors([]);
-    } finally {
+    const cached = getCachedApiSnapshot('/members');
+    if (cached?.success && Array.isArray(cached.data)) {
+      setAllMembers(cached.data);
       setLoading(false);
     }
-  }
+
+    fetchApiJson('/members')
+      .then((data) => {
+        if (data?.success && Array.isArray(data.data)) {
+          setAllMembers(data.data);
+        }
+      })
+      .catch((err) => console.error('Blood donors search error', err))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const donors = allMembers.filter(
+    (m) => m.isBloodDonor && m.bloodGroup === selectedGroup,
+  );
 
   return (
     <section id="blood-donors" className="py-20 px-6 max-w-7xl mx-auto w-full space-y-10">
