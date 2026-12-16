@@ -179,7 +179,7 @@ Open locally:
 
 | Role | Email | Password | Membership ID |
 | :--- | :--- | :--- | :--- |
-| **Super Admin** | `aaaa.ahshanhabib@gmail.com` | `Admin@123456` | `REC-2026-0001` |
+| **Super Admin** | `aaaa.ahshanhabib@gmail.com` | `888888888` | `REC-2026-0001` |
 
 ---
 
