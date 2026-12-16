@@ -2,9 +2,15 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://ramchandrapur-ekota-club-web.vercel.app'),
+  applicationName: 'Ramchandrapur Ekota Club',
   title: 'Ramchandrapur Ekota Club | Digital Management Platform',
   description:
-    'Official enterprise platform for Ramchandrapur Ekota Club — social welfare, emergency blood donor network, financial transparency, and member services.',
+    'Official platform for Ramchandrapur Ekota Club (Chatmohar, Pabna) — social welfare, emergency blood donor directory, financial transparency, and member services.',
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({

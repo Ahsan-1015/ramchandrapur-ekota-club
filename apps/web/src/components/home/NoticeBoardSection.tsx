@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Bell, Pin, ArrowRight, Download, FileText } from 'lucide-react';
 import { INotice } from '@ramchandrapur/types';
-import { fetchApiJson } from '@/lib/api';
+import { fetchApiJson, isSafeExternalUrl } from '@/lib/api';
 
 export function NoticeBoardSection() {
   const [notices, setNotices] = useState<INotice[]>([]);
@@ -81,9 +81,9 @@ export function NoticeBoardSection() {
 
                 <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
                   <span>প্রকাশক: {n.publisherRole || 'সাধারণ সম্পাদক'}</span>
-                  {n.attachmentUrl && (
+                  {isSafeExternalUrl(n.attachmentUrl) && (
                     <a
-                      href={n.attachmentUrl}
+                      href={n.attachmentUrl!}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-emerald-400 hover:underline flex items-center gap-1 font-semibold"

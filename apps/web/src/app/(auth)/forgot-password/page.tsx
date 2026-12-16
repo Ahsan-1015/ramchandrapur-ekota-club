@@ -76,10 +76,12 @@ export default function ForgotPasswordPage() {
               <Mail className="w-5 h-5 text-slate-500 absolute left-3.5 top-3" />
               <input
                 type="email"
+                name="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="testuser@gmail.com"
+                placeholder="member@example.com"
                 className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl py-2.5 pl-11 pr-4 text-sm text-slate-100 focus:outline-none transition-colors"
               />
             </div>
@@ -91,10 +93,13 @@ export default function ForgotPasswordPage() {
               <KeyRound className="w-5 h-5 text-slate-500 absolute left-3.5 top-3" />
               <input
                 type="password"
+                name="newPassword"
+                autoComplete="new-password"
+                minLength={8}
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="88888888"
+                placeholder="••••••••"
                 className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl py-2.5 pl-11 pr-4 text-sm text-slate-100 focus:outline-none transition-colors"
               />
             </div>

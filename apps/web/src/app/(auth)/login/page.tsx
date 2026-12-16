@@ -41,9 +41,10 @@ export default function LoginPage() {
         localStorage.setItem('user_email', userEmail);
         localStorage.setItem('user_role', userRole);
         if (accessToken) localStorage.setItem('access_token', accessToken);
-        document.cookie = `isLoggedIn=true; path=/; max-age=86400`;
-        document.cookie = `user_role=${userRole}; path=/; max-age=86400`;
-        document.cookie = `user_email=${userEmail}; path=/; max-age=86400`;
+        const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
+        document.cookie = `isLoggedIn=true; path=/; max-age=86400; SameSite=Lax${secureFlag}`;
+        document.cookie = `user_role=${encodeURIComponent(userRole)}; path=/; max-age=86400; SameSite=Lax${secureFlag}`;
+        document.cookie = `user_email=${encodeURIComponent(userEmail)}; path=/; max-age=86400; SameSite=Lax${secureFlag}`;
       }
 
       router.push('/dashboard');
@@ -79,10 +80,12 @@ export default function LoginPage() {
               <Mail className="w-5 h-5 text-slate-500 absolute left-3.5 top-3" />
               <input
                 type="email"
+                name="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="aaaa.ahshanhabib@gmail.com"
+                placeholder="member@example.com"
                 className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl py-2.5 pl-11 pr-4 text-sm text-slate-100 focus:outline-none transition-colors"
               />
             </div>
@@ -97,6 +100,8 @@ export default function LoginPage() {
               <Lock className="w-5 h-5 text-slate-500 absolute left-3.5 top-3" />
               <input
                 type="password"
+                name="password"
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -117,6 +122,9 @@ export default function LoginPage() {
 
         <p className="text-center text-xs text-slate-400">
           নতুন সদস্য? <Link href="/register" className="text-emerald-400 font-semibold hover:underline">এখানে মেম্বারশিপ আবেদন করুন</Link>
+        </p>
+        <p className="text-center text-[11px] text-slate-500">
+          <Link href="/privacy" className="hover:text-slate-300 underline">গোপনীয়তা নীতি</Link> · <Link href="/terms" className="hover:text-slate-300 underline">শর্তাবলী</Link>
         </p>
       </div>
     </div>

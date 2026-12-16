@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, PlusCircle, Pin, FileText, Download, Trash2, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { INotice, NoticeCategory } from '@ramchandrapur/types';
-import { apiUrl } from '@/lib/api';
+import { apiUrl, isSafeExternalUrl } from '@/lib/api';
 
 export default function NoticesDashboardPage() {
   const [notices, setNotices] = useState<INotice[]>([]);
@@ -182,9 +182,9 @@ export default function NoticesDashboardPage() {
 
                 <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
                   <span className="text-slate-500">প্রকাশক: {n.publisherRole || 'সাধারণ সম্পাদক'}</span>
-                  {n.attachmentUrl && (
+                  {isSafeExternalUrl(n.attachmentUrl) && (
                     <a
-                      href={n.attachmentUrl}
+                      href={n.attachmentUrl!}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-emerald-400 hover:underline flex items-center gap-1"

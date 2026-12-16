@@ -30,6 +30,7 @@ export default function RegisterPage() {
     membershipType: 'GENERAL',
   });
 
+  const [acceptedPolicy, setAcceptedPolicy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -44,6 +45,10 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedPolicy) {
+      setError('আবেদন জমা দেওয়ার আগে গোপনীয়তা নীতি ও শর্তাবলীতে সম্মতি দিন।');
+      return;
+    }
     setLoading(true);
     setError('');
     setSuccessMsg('');
@@ -142,7 +147,10 @@ export default function RegisterPage() {
             <div className="grid md:grid-cols-2 gap-4">
               <div><label className="text-xs font-semibold text-slate-400 block mb-1">পিতার নাম</label><input type="text" name="fatherName" required value={formData.fatherName} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div>
               <div><label className="text-xs font-semibold text-slate-400 block mb-1">মাতার নাম</label><input type="text" name="motherName" required value={formData.motherName} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div>
-              <div><label className="text-xs font-semibold text-slate-400 block mb-1">এনআইডি / জন্মসনদ নম্বর</label><input type="text" name="nidOrBirthCert" required minLength={10} value={formData.nidOrBirthCert} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div>
+              <div>
+                <label className="text-xs font-semibold text-slate-400 block mb-1">এনআইডি / জন্মসনদ নম্বর (শুধুমাত্র ক্লাব যাচাইয়ের জন্য)</label>
+                <input type="text" name="nidOrBirthCert" required minLength={10} value={formData.nidOrBirthCert} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" />
+              </div>
               <div><label className="text-xs font-semibold text-slate-400 block mb-1">পেশা</label><input type="text" name="occupation" required value={formData.occupation} onChange={handleChange} className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none" /></div>
             </div>
 
@@ -159,10 +167,11 @@ export default function RegisterPage() {
                 <input
                   type="email"
                   name="email"
+                  autoComplete="email"
                   required
                   value={formData.email}
                   onChange={handleChange}
-                  placeholder="rafiq@example.com"
+                  placeholder="member@example.com"
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-100 focus:border-emerald-500 focus:outline-none"
                 />
               </div>
@@ -187,6 +196,8 @@ export default function RegisterPage() {
                 <input
                   type="password"
                   name="password"
+                  autoComplete="new-password"
+                  minLength={8}
                   required
                   value={formData.password}
                   onChange={handleChange}
@@ -209,6 +220,21 @@ export default function RegisterPage() {
                 </select>
               </div>
             </div>
+
+            <label className="flex items-start gap-2.5 text-xs text-slate-300 leading-relaxed">
+              <input
+                type="checkbox"
+                checked={acceptedPolicy}
+                onChange={(e) => setAcceptedPolicy(e.target.checked)}
+                required
+                className="mt-0.5 h-4 w-4 accent-emerald-500 shrink-0"
+              />
+              <span>
+                আমি রামচন্দ্রপুর একতা ক্লাবের{' '}
+                <Link href="/privacy" className="text-emerald-400 hover:underline">গোপনীয়তা নীতি</Link> ও{' '}
+                <Link href="/terms" className="text-emerald-400 hover:underline">শর্তাবলী</Link> পড়েছি এবং ক্লাব সদস্যপদ যাচাইয়ের জন্য প্রদত্ত তথ্য ব্যবহারে সম্মতি দিচ্ছি।
+              </span>
+            </label>
 
             <button
               type="submit"
